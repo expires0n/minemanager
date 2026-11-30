@@ -79,8 +79,11 @@ The compiler is `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`
 
 - `build.bat` compiles `/target:winexe /platform:anycpu /codepage:65001` and copies
   `src\app.config` to `dist\MineManager.exe.config`.
-- `packaging\make-portable.ps1` produces the zip; the release workflow generates
-  notes from `CHANGELOG.md`, optionally signs, attests and publishes a pre-release.
+- `packaging\make-portable.ps1` produces the zip (EXE, `.exe.config`, docs); `-SkipBuild`
+  packages an existing binary. The release workflow builds, optionally signs the EXE
+  with `SIGN_PFX_BASE64`/`SIGN_PFX_PASSWORD`, then packages so the zip contains the
+  signed binary. It also generates notes from `CHANGELOG.md`, attests and publishes
+  a pre-release.
 - `tools\build-tests.ps1` builds `Smoke.exe` (offscreen UI renders), the
   recovery parser, path-safety, startup, disk-analyzer and service tests.
 
