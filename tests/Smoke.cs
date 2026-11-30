@@ -68,9 +68,45 @@ namespace MineManager
                             f.Hide();
                         }
                     }
+                    DumpDialogs(outDir, lang, dark, dpiTag);
                 }
             }
             Console.WriteLine("shots written to " + outDir);
+        }
+
+        private static void DumpDialogs(string outDir, string lang, bool dark, string dpiTag)
+        {
+            Form[] forms = new Form[]
+            {
+                new ShellExtForm(), new SleepWakeForm(), new BrowserAuditForm(),
+                new NetAuditForm(), new TrustAuditForm()
+            };
+            string[] names = new string[] { "shellext", "sleep", "browser", "network", "trust" };
+            for (int i = 0; i < forms.Length; i++)
+            {
+                using (Form d = forms[i])
+                {
+                    try
+                    {
+                        d.StartPosition = FormStartPosition.Manual;
+                        d.Location = new Point(-32000, -32000);
+                        d.Show();
+                        for (int wait = 0; wait < 12; wait++)
+                        {
+                            Application.DoEvents();
+                            System.Threading.Thread.Sleep(70);
+                        }
+                        Application.DoEvents();
+                        Dump(d, Path.Combine(outDir, string.Format("{0}-{1}-dialog-{2}{3}.png",
+                            lang, dark ? "dark" : "light", names[i], dpiTag)));
+                        d.Hide();
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine("dialog " + names[i] + " failed: " + ex.Message);
+                    }
+                }
+            }
         }
 
         private static void Dump(Form f, string path)

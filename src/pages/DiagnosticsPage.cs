@@ -8,10 +8,12 @@ using System.Windows.Forms;
 namespace MineManager
 {
     /// <summary>
-    /// Diagnostics toolbox: a read-only overview plus six small tools (file locks,
-    /// error codes, battery health, display topology, route lookup, event timeline).
-    /// Nothing here changes the system. The layout is one column on narrow windows
-    /// and two columns on wide ones so the cards do not stretch into empty space.
+    /// Diagnostics toolbox: a read-only overview plus eleven small tools (file locks,
+    /// error codes, battery health, display topology, route lookup, event timeline,
+    /// boot trust, browser policy, sleep/wake, network overrides and trust exceptions).
+    /// The read-only cards change nothing; the four dedicated tools are clearly
+    /// reversible and warn before any write. The layout is one column on narrow
+    /// windows and two columns on wide ones so the cards do not stretch empty.
     /// </summary>
     internal class DiagnosticsPage : UserControl
     {
@@ -27,9 +29,9 @@ namespace MineManager
         private Label _factOs, _factUp, _factDisk, _factSession;
         private ToolTip _tip;
 
-        private AeroConsole _outLock, _outErr, _outBatt, _outDisp, _outRoute, _outTime;
+        private AeroConsole _outLock, _outErr, _outBatt, _outDisp, _outRoute, _outTime, _outBoot;
         private TextBox _txtPath, _txtCode, _txtIp, _txtHours;
-        private AeroButton _btnBrowse, _btnLock, _btnErr, _btnBatt, _btnMeasure, _btnCompare, _btnRoute, _btnTime;
+        private AeroButton _btnBrowse, _btnLock, _btnErr, _btnBatt, _btnMeasure, _btnCompare, _btnRoute, _btnTime, _btnBoot;
         private Label _lblDispState;
         private readonly Dictionary<AeroConsole, Label> _placeholder = new Dictionary<AeroConsole, Label>();
         private readonly Dictionary<AeroConsole, AeroCard> _cardOf = new Dictionary<AeroConsole, AeroCard>();
@@ -66,6 +68,11 @@ namespace MineManager
             BuildDisplayCard(3);
             BuildRouteCard(4);
             BuildTimelineCard(5);
+            BuildBootCard(6);
+            BuildBrowserCard(7);
+            BuildSleepCard(8);
+            BuildNetworkCard(9);
+            BuildTrustCard(10);
 
             _scroll.Resize += delegate { LayoutCards(); };
             RefreshFacts();
@@ -685,6 +692,108 @@ namespace MineManager
             });
         }
 
+        // --------------------------------------------------------- boot trust
+
+        private void BuildBootCard(int slot)
+        {
+            AeroConsole outp;
+            AeroCard card = MakeCard(slot, "Boot trust & support",
+                "Secure Boot · BitLocker · OS support",
+                "Check the 2023 Secure Boot certificates, recovery readiness and support dates.",
+                out outp);
+            _outBoot = outp;
+            Panel row = MakeRow(card);
+            _btnBoot = RowButton(row, "Check", 82, true, delegate { RunBootTrust(); });
+        }
+
+        private void RunBootTrust()
+        {
+            if (!BeginJob()) return;
+            _btnBoot.Enabled = false;
+            ClearOut(_outBoot);
+            SafeStatus(L.T("Reading boot trust…"));
+            Task.Run(delegate
+            {
+                BootTrustReport r = null;
+                string error = "";
+                try { r = BootTrust.Read(); }
+                catch (Exception ex) { error = ex.Message; }
+                Safe(delegate
+                {
+                    EndJob();
+                    _btnBoot.Enabled = true;
+                    if (error.Length > 0 || r == null)
+                    {
+                        Out(_outBoot, L.F("Error: {0}", error.Length > 0 ? error : L.T("No data")));
+                        SafeStatus(L.T("Boot trust check failed"));
+                        return;
+                    }
+                    for (int i = 0; i < r.Checks.Count; i++)
+                    {
+                        BootTrustCheck c = r.Checks[i];
+                        string mark = c.Status == "ok" ? "[OK]" :
+                            (c.Status == "warn" ? "[!]" : (c.Status == "na" ? "[-]" : "[i]"));
+                        Out(_outBoot, mark + " " + c.Label + ": " + c.Value);
+                        if (c.Detail.Length > 0) Out(_outBoot, "    " + c.Detail);
+                    }
+                    Out(_outBoot, "");
+                    Out(_outBoot, r.Summary);
+                    if (r.Note.Length > 0) Out(_outBoot, r.Note);
+                    SafeStatus(r.Overall == "warn" ? L.T("Boot trust needs attention") : L.T("Boot trust checked"));
+                });
+            });
+        }
+
+        // ------------------------------------------------------- dedicated tools
+
+        private void BuildBrowserCard(int slot)
+        {
+            BuildToolCard(slot, "Browser extension audit", "Chrome/Edge policies",
+                "Installed extensions and forced policies, with exact policy undo.",
+                delegate
+                {
+                    using (BrowserAuditForm d = new BrowserAuditForm()) d.ShowDialog(FindForm());
+                });
+        }
+
+        private void BuildSleepCard(int slot)
+        {
+            BuildToolCard(slot, "Sleep & wake", "blockers · armed devices",
+                "What kept Windows awake, wake timers and devices, with reversible changes.",
+                delegate
+                {
+                    using (SleepWakeForm d = new SleepWakeForm()) d.ShowDialog(FindForm());
+                });
+        }
+
+        private void BuildNetworkCard(int slot)
+        {
+            BuildToolCard(slot, "Network override inspector", "hosts · proxy · DNS · NRPT",
+                "Find hosts mappings, browser/WinHTTP proxies, static DNS and NRPT rules.",
+                delegate
+                {
+                    using (NetAuditForm d = new NetAuditForm()) d.ShowDialog(FindForm());
+                });
+        }
+
+        private void BuildTrustCard(int slot)
+        {
+            BuildToolCard(slot, "Trust exceptions audit", "Defender · certificates",
+                "Review Defender exclusions and certificate trust stores without bulk changes.",
+                delegate
+                {
+                    using (TrustAuditForm d = new TrustAuditForm()) d.ShowDialog(FindForm());
+                });
+        }
+
+        private void BuildToolCard(int slot, string caption, string hint, string placeholder, Action open)
+        {
+            AeroConsole unused;
+            AeroCard card = MakeCard(slot, caption, hint, placeholder, out unused);
+            Panel row = MakeRow(card);
+            RowButton(row, L.T("Open"), 82, true, delegate { if (open != null) open(); });
+        }
+
         // -------------------------------------------------------------- helpers
 
         private bool BeginJob()
@@ -731,6 +840,16 @@ namespace MineManager
                 card.Height = CardH;
                 LayoutCards();
             }
+        }
+
+        private void Safe(Action a)
+        {
+            try
+            {
+                if (IsDisposed || !IsHandleCreated) return;
+                BeginInvoke(a);
+            }
+            catch { }
         }
 
         private void SafeStatus(string s)

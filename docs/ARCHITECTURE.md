@@ -45,6 +45,12 @@ positions rather than auto-scroll, so each page implements `Layout` and
 | `Cli` | `--help`, `--version`, `--list-*`, `--export`, `--clean` with profiles and dry-run. |
 | `Hardware` | WMI sections, signed drivers, diffing, masking. |
 | `Diagnostics` | Read-only checks; no machine changes. |
+| `BootTrust` | Secure Boot/2023 CA/BitLocker/OS-support checks and TPM-WMI evidence. |
+| `SleepWake` | `powercfg /requests`, wake-armed devices, timers, Power-Troubleshooter events; exact wake/request undo. |
+| `ShellExt` | Explorer context-menu handlers, CLSID servers and the per-user/machine block list. |
+| `BrowserAudit` | Chrome/Edge policies (`ExtensionInstallForcelist`, `ExtensionSettings`), profiles and external extensions. |
+| `NetAudit` | Hosts, WinINET, WinHTTP, static DNS and NRPT overrides with per-item undo. |
+| `TrustAudit` | Defender exclusions and user certificate stores; machine roots are read-only. |
 | `RecoveryTools` / `RecoveryReport` | DISM/SFC/CHKDSK execution and verdict parsing. |
 | `PendingFiles` | Reboot delete queue read/write. |
 | `RestorePoint` | `SRSetRestorePointW` with a PowerShell fallback. |
@@ -62,6 +68,7 @@ Store/MSIX -> Appx inventory -> per-package removal -> re-list
 disk root -> DiskAnalyzer -> folders + largest files -> optional cleanup
 services WMI -> selected service -> sc start/stop/config -> undo TSV
 hardware WMI -> sections -> diff vs LocalAppData snapshot -> masked report
+boot/power/extension/policy/network/trust audit -> report rows -> per-item backup -> exact undo
 ```
 
 ## C# 5 constraints
@@ -85,7 +92,8 @@ The compiler is `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`
   signed binary. It also generates notes from `CHANGELOG.md`, attests and publishes
   a pre-release.
 - `tools\build-tests.ps1` builds `Smoke.exe` (offscreen UI renders), the
-  recovery parser, path-safety, startup, disk-analyzer and service tests.
+  recovery parser, path-safety, startup, disk-analyzer, service, boot-trust,
+  sleep/wake, shell-extension, browser-audit, network-audit and trust-audit tests.
 
 ## Why not a modern stack
 

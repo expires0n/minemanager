@@ -28,6 +28,31 @@ start mode or task XML path.
 - Cleanup deletions are not registry snapshots. Files are deleted only under the
   documented cleanup roots; a failed delete is queued only for IO errors 32/33.
 
+## Audit tools
+
+The boot-trust, sleep/wake, shell-extension, browser-policy, network-override and
+trust-exception dialogs read broadly but write only when one row is selected and
+the confirmation names that exact target. Each write has its own TSV undo record
+under `%LOCALAPPDATA%\MineManager` (`boot` checks are read-only):
+
+- **Sleep/wake** — `powercfg /requestsoverride` and wake arming; the previous
+  per-request/per-device state is restored, not a comma-separated approximation.
+- **Shell extensions** — writes only the standard per-user/machine
+  `Shell Extensions\Blocked` list, then optionally restarts Explorer. The original
+  block value and hive are recorded.
+- **Browser policy** — removes one value or one `ExtensionSettings` key after a
+  `.reg` export; it does not delete the whole policy key. Domain-joined/MDM
+  machines are marked because a domain policy can restore the value.
+- **Network** — hosts lines, per-user WinINET, WinHTTP, per-adapter static DNS and
+  NRPT are changed per item. There is no blanket `netsh winsock reset`.
+- **Trust exceptions** — Defender exclusions and user Root/Disallowed
+  certificates can be removed individually with a JSON/certificate backup. Machine
+  root CAs are counted only and are never bulk-removed.
+
+If the undo record cannot be appended, the change is rolled back where the
+operation allows it; otherwise the error is shown and the change is not reported
+as successful.
+
 ## Restore points
 
 A batch containing at least one `Danger` tweak asks System Restore for a checkpoint

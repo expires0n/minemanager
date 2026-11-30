@@ -8,6 +8,56 @@ pre-release suffix (`-beta`, `-rc`) is published as a GitHub pre-release.
 > **MineManager is in public beta.** Every release is usable, but pages, catalogues and
 > translations are still growing. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
+## [0.9.4] — 2026-11-30
+
+Fourth beta. Six investigation tools, each with an exact per-item undo, plus new
+entry points from the existing pages and full Turkish coverage.
+
+### Added
+
+- **Boot trust and support check** on Diagnostics — Secure Boot state, the 2023
+  Secure Boot CA servicing record, OS support dates, BitLocker recovery readiness
+  and TPM-WMI 1801/1808 evidence, with a plain-language summary.
+- **Sleep and wake investigator** — kernel power requests, wake-armed and
+  programmable devices, wake timers and recent Power-Troubleshooter events.
+  Wake arming and SYSTEM request overrides are reversible; no process is killed.
+- **Shell extension manager** from Startup — scans classic Explorer context-menu
+  handlers in HKLM/HKCU and packaged verbs, resolves the CLSID server and publisher,
+  writes the standard block list and restarts Explorer. Block/unblock is undoable.
+- **Browser extension and policy audit** from Uninstaller — Chrome/Edge
+  `ExtensionInstallForcelist` and `ExtensionSettings` policies, installed profile
+  manifests, sensitive permissions, broad hosts, external installs and forced
+  extensions. A single policy value or one `ExtensionSettings` entry is removed
+  after a `.reg` backup, with exact undo; domain/MDM policy is called out.
+- **Network override inspector** — hosts mappings, per-user WinINET proxies,
+  WinHTTP, static DNS on DHCP adapters and NRPT rules. Each fix is per item and
+  undoable; there is no blanket `netsh winsock reset`.
+- **Trust exceptions audit** — Defender path/extension/process/IP exclusions and
+  user Root/Disallowed certificate entries. Machine root CAs are counted but never
+  bulk-removed. Removal uses a JSON/certificate backup and exact undo.
+- **Eleven Diagnostics tool cards** in two columns at 760 px and wider, with
+  auto-scroll on narrow windows.
+- **Turkish translations** for all six tools and their dialogs.
+
+### Changed
+
+- Uninstaller links to the browser audit; Startup links to the shell-extension
+  manager; Diagnostics links to all four new dialogs.
+- The audit tools run scans in the background and keep the UI responsive.
+- Shell block/unblock follows the hive where the block actually lives.
+- `ExtensionSettings` removal edits only the selected extension and preserves
+  the other policy entries.
+- Sleep/wake hides `powercfg` permission errors instead of showing them as a
+  fake blocker.
+
+### Verification
+
+- `build.bat`: 0 errors, 0 warnings.
+- 13 test executables pass, including 18 browser-audit checks, 10 sleep/wake
+  parser checks, 9 shell-extension round-trip checks and 8 trust-risk checks.
+- Smoke render: 220 layouts (10 pages × 5 widths × 2 languages × 2 themes plus
+  five dialogs × 2 languages × 2 themes).
+
 ## [0.9.3] — 2026-11-30
 
 Third beta. A safety, correctness and platform pass over the whole app, plus a

@@ -451,6 +451,7 @@ namespace MineManager
             LangConfig.Register(Tr);
             LangDiag.Register(Tr);
             LangRecovery.Register(Tr);
+            LangAudits.Register(Tr);
         }
 
         public static bool IsTr { get { return Lang == "tr"; } }

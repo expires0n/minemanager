@@ -48,7 +48,31 @@ jobs:
         shell: pwsh
         run: ./dist/tests/LangOverrideTest.exe
 
-      - name: Off-screen UI smoke test (200 renders)
+      - name: Boot trust report checks
+        shell: pwsh
+        run: ./dist/tests/BootTrustTest.exe
+
+      - name: Sleep/wake parser checks
+        shell: pwsh
+        run: ./dist/tests/SleepWakeTest.exe
+
+      - name: Shell extension block/unblock round-trip
+        shell: pwsh
+        run: ./dist/tests/ShellExtTest.exe
+
+      - name: Browser extension and policy audit round-trip
+        shell: pwsh
+        run: ./dist/tests/BrowserAuditTest.exe
+
+      - name: Network override parser checks
+        shell: pwsh
+        run: ./dist/tests/NetAuditTest.exe
+
+      - name: Defender exclusion and risk checks
+        shell: pwsh
+        run: ./dist/tests/TrustAuditTest.exe
+
+      - name: Off-screen UI smoke test (220 renders)
         shell: pwsh
         run: ./dist/tests/Smoke.exe ./dist/shots
 

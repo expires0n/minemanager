@@ -15,7 +15,7 @@ namespace MineManager
         private AeroCheck _chkSystem, _chkQuiet;
         private AeroButton _btnRefresh, _btnRemove, _btnRemoveSel, _btnRemoveScan, _btnForce, _btnStop,
             _btnDeleteLo, _btnSelectAll, _btnSelectNone, _btnScanLo, _btnDetails, _btnExport,
-            _btnBackups, _btnStore;
+            _btnBackups, _btnStore, _btnBrowser;
         private Label _lblCount, _lblLoHint;
         private AeroCard _loCard;
         private AeroCommandBar _cmd;
@@ -83,6 +83,10 @@ namespace MineManager
             _btnStore = Ui.Outline(L.T("Store apps"), 92);
             _btnStore.Click += delegate { ShowStoreApps(); };
             _cmd.AddButton(_btnStore);
+
+            _btnBrowser = Ui.Outline(L.T("Browser add-ons"), 112);
+            _btnBrowser.Click += delegate { ShowBrowserAudit(); };
+            _cmd.AddButton(_btnBrowser);
 
             Panel body = new Panel();
             body.Dock = DockStyle.Fill;
@@ -448,6 +452,12 @@ namespace MineManager
         private void ShowStoreApps()
         {
             using (StoreAppsForm d = new StoreAppsForm())
+                d.ShowDialog(FindForm());
+        }
+
+        private void ShowBrowserAudit()
+        {
+            using (BrowserAuditForm d = new BrowserAuditForm())
                 d.ShowDialog(FindForm());
         }
 

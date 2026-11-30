@@ -7,7 +7,7 @@ if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR "Microsoft.NET\Framewo
 if (-not (Test-Path $csc)) { throw "The .NET Framework C# compiler was not found." }
 $out = Join-Path $root "dist\tests"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
-$refs = @("System.dll","System.Core.dll","System.Drawing.dll","System.Windows.Forms.dll","System.Management.dll","System.Xml.dll") | ForEach-Object { "/r:$_" }
+$refs = @("System.dll","System.Core.dll","System.Drawing.dll","System.Windows.Forms.dll","System.Management.dll","System.Xml.dll","System.Web.Extensions.dll") | ForEach-Object { "/r:$_" }
 $src = Get-ChildItem (Join-Path $root "src") -Recurse -Filter *.cs | ForEach-Object { $_.FullName }
 function Build-Test([string]$main, [string]$source, [string]$name) {
   $cscArgs = @("/nologo","/target:exe","/platform:anycpu","/codepage:65001","/main:$main","/out:$out\$name.exe") + $refs + $src + @((Join-Path $root $source))
@@ -22,3 +22,9 @@ Build-Test "MineManager.StartupTest" "tests\StartupTest.cs" "StartupTest"
 Build-Test "MineManager.DiskAnalyzerTest" "tests\DiskAnalyzerTest.cs" "DiskAnalyzerTest"
 Build-Test "MineManager.ServicesTest" "tests\ServicesTest.cs" "ServicesTest"
 Build-Test "MineManager.LangOverrideTest" "tests\LangOverrideTest.cs" "LangOverrideTest"
+Build-Test "MineManager.BootTrustTest" "tests\BootTrustTest.cs" "BootTrustTest"
+Build-Test "MineManager.SleepWakeTest" "tests\SleepWakeTest.cs" "SleepWakeTest"
+Build-Test "MineManager.ShellExtTest" "tests\ShellExtTest.cs" "ShellExtTest"
+Build-Test "MineManager.BrowserAuditTest" "tests\BrowserAuditTest.cs" "BrowserAuditTest"
+Build-Test "MineManager.NetAuditTest" "tests\NetAuditTest.cs" "NetAuditTest"
+Build-Test "MineManager.TrustAuditTest" "tests\TrustAuditTest.cs" "TrustAuditTest"

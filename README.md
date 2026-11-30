@@ -44,12 +44,12 @@ checksum you have not verified.
 | --- | --- |
 | **Cleanup** | Temp files, browser caches, update leftovers, Recycle Bin, WinSxS cleanup, with per-item selection, Safe/Standard/Deep profiles, a dry-run size estimate and a disk space analyzer. |
 | **RAM** | Trims working sets after confirmation and reports before/after/30-second available memory without claiming "freed" memory. |
-| **Uninstaller** | Installed programs, MSI/Inno/NSIS detection, silent and interactive uninstall, leftover scan, backup-package cleanup and a separate per-user Store/MSIX app list. |
+| **Uninstaller** | Installed programs, MSI/Inno/NSIS detection, silent and interactive uninstall, leftover scan, backup-package cleanup, a separate per-user Store/MSIX app list, and a Chrome/Edge extension and policy audit. |
 | **Tweaks** | 67 reviewed tweaks with search/filter, dry-run preview, UndoScript, danger and irreversible confirmation, TSV snapshot and automatic restore point for danger batches. |
 | **Config** | Windows features, services, OpenSSH install **and removal**, Windows Update cache cleanup, system restore, and guarded repair actions. |
-| **Startup** | Run keys and user/common Startup folders, Windows `StartupApproved` state, reversible enable/disable, plus a service inventory with start/stop, startup-type changes, protected-service guard and undo. |
+| **Startup** | Run keys and user/common Startup folders, Windows `StartupApproved` state, reversible enable/disable, a service inventory, and a reversible Explorer context-menu handler list with block/unblock and undo. |
 | **Hardware** | CPU, board/BIOS, RAM, GPU, disks, OS, signed drivers and network; change tracking; share-safe copy/save with masking. |
-| **Diagnostics** | Read-only checks: system summary, file locks, error decoder, battery report, display paths, routes, update timeline. |
+| **Diagnostics** | System summary, file locks, error decoder, battery, display paths, routes, update timeline, boot trust (Secure Boot, 2023 CA, BitLocker, OS support), sleep/wake blockers, Chrome/Edge extensions and policies, hosts/proxy/DNS/NRPT overrides, and Defender/certificate trust exceptions. Findings can be fixed per item with an exact undo; machine root CAs are never bulk-removed. |
 | **Recovery** | DISM CheckHealth → ScanHealth → RestoreHealth → `sfc /scannow` → `chkdsk /scan`, with offline source, local-only mode, live log and a plain-language report. |
 | **Settings** | Language, theme, restore-point preference, log folder, settings export/import. |
 
@@ -62,26 +62,10 @@ checksum you have not verified.
 - **No executable planting.** Bare names and executables in the app folder or `PATH` are rejected; trusted Windows roots are used.
 - **Protected helper scripts.** Generated PowerShell lives in an Administrators/SYSTEM-only directory with random names and is deleted afterwards.
 - **No silent reboot.** Pending file deletes are shown on Recovery and can be cleared.
+- **Per-item audit fixes.** Policy values, hosts lines, proxies, DNS, wake arming, Defender exclusions and certificates are backed up before a change and restored from an exact undo record; there is no blanket `netsh winsock reset` or bulk certificate removal.
 - **Persistent audit log.** `%LOCALAPPDATA%\MineManager\logs\MineManager.log`, rotated at 4 MB.
 
 Full threat model and limits: [docs/SAFETY.md](docs/SAFETY.md).
-
-## Command line
-
-MineManager is a single elevated executable, so run these from an elevated terminal.
-
-```bat
-MineManager.exe --help
-MineManager.exe --version
-MineManager.exe --list-tweaks
-MineManager.exe --list-clean
-MineManager.exe --list-startup
-MineManager.exe --export hardware.tsv
-MineManager.exe --clean safe --dry-run
-MineManager.exe --clean standard --yes
-```
-
-`--clean` without `--yes` only prints what would be deleted. `--dry-run` measures the selected profile without touching files.
 
 ## Command line
 
@@ -123,11 +107,18 @@ dist\tests\StartupTest.exe
 dist\tests\DiskAnalyzerTest.exe
 dist\tests\ServicesTest.exe
 dist\tests\LangOverrideTest.exe
+dist\tests\BootTrustTest.exe
+dist\tests\SleepWakeTest.exe
+dist\tests\ShellExtTest.exe
+dist\tests\BrowserAuditTest.exe
+dist\tests\NetAuditTest.exe
+dist\tests\TrustAuditTest.exe
 dist\tests\Smoke.exe dist\shots
 ```
 
-CI (`.github/workflows/ci.yml`) builds the EXE, runs the parser tests and renders
-200 UI screenshots (10 pages × 5 widths × light/dark × 2 languages).
+CI (`.github/workflows/ci.yml`) builds the EXE, runs all 13 test executables and
+renders 220 UI screenshots: 10 pages × 5 widths × light/dark × 2 languages, plus
+the five audit dialogs × light/dark × 2 languages.
 
 ## Data locations
 
@@ -139,6 +130,7 @@ CI (`.github/workflows/ci.yml`) builds the EXE, runs the parser tests and render
 | Hardware snapshot | `%LOCALAPPDATA%\MineManager\hardware.tsv` (sensitive fields hashed) |
 | Registry/task backups | `%LOCALAPPDATA%\MineManager\backups` |
 | Translation override | `lang\tr.ini` beside the EXE or `%LOCALAPPDATA%\MineManager\lang\tr.ini` |
+| Audit undo records | `sleep-undo.tsv`, `shell-ext-undo.tsv`, `browser-policy-undo.tsv`, `network-undo.tsv`, `trust-undo.tsv` under `%LOCALAPPDATA%\MineManager` |
 
 Nothing is uploaded. Uninstalling means deleting the EXE and, if you want, the
 `%LOCALAPPDATA%\MineManager` folder.
@@ -205,12 +197,12 @@ gösterebilir. Özetini doğrulamadığınız bir dosyada bu uyarıyı atlamayı
 | --- | --- |
 | **Temizlik** | Geçici dosyalar, tarayıcı önbellekleri, güncelleme artıkları, Geri Dönüşüm Kutusu, WinSxS; seçimli, Güvenli/Standart/Derin profilli, kuru çalıştırma tahminli ve disk alanı analizli. |
 | **RAM** | Onaydan sonra çalışma kümelerini trim eder; önce/sonra/30 saniye sonra kullanılabilir belleği "serbest bırakıldı" demeden raporlar. |
-| **Kaldırıcı** | Kurulu programlar, MSI/Inno/NSIS algılama, sessiz/etkileşimli kaldırma, artık taraması, yedek temizliği ve ayrı kullanıcı bazlı Store/MSIX uygulama listesi. |
+| **Kaldırıcı** | Kurulu programlar, MSI/Inno/NSIS algılama, sessiz/etkileşimli kaldırma, artık taraması, yedek temizliği, ayrı kullanıcı bazlı Store/MSIX listesi ve Chrome/Edge uzantı/ilke denetimi. |
 | **Tweaks** | 67 incelenmiş tweak; arama/filtre, kuru önizleme, UndoScript, tehlike ve geri alınamaz çift onayı, TSV anlık görüntüsü, tehlike partisinde otomatik geri yükleme noktası. |
 | **Yapılandırma** | Windows özellikleri, servisler, OpenSSH kurulumu **ve kaldırılması**, Windows Update önbellek temizliği, sistem geri yükleme, korumalı onarımlar. |
-| **Başlangıç** | Run anahtarları ve kullanıcı/ortak Başlangıç klasörleri, Windows `StartupApproved` durumu, geri alınabilir etkinleştirme/devre dışı bırakma; ayrıca başlat/durdur, başlangıç türü değişikliği, korumalı servis denetimi ve geri alma ile servis envanteri. |
+| **Başlangıç** | Run anahtarları ve Başlangıç klasörleri, `StartupApproved` durumu, geri alınabilir açma/kapama; servis envanteri ve geri alınabilir Gezgin bağlam menüsü işleyicileri (engelle/engeli kaldır/geri al). |
 | **Donanım** | CPU, anakart/BIOS, RAM, GPU, diskler, işletim sistemi, imzalı sürücüler ve ağ; değişiklik takibi; maskeli paylaşılabilir rapor. |
-| **Tanılama** | Salt okunur kontroller: sistem özeti, dosya kilitleri, hata çözücü, pil raporu, görüntü yolları, rotalar, güncelleme zaman çizelgesi. |
+| **Tanılama** | Sistem özeti, dosya kilitleri, hata çözücü, pil, görüntü yolları, rotalar, güncelleme zaman çizelgesi, önyükleme güveni (Secure Boot, 2023 CA, BitLocker, işletim sistemi desteği), uyku/uyandırma engelleyicileri, Chrome/Edge uzantı ve ilkeleri, hosts/proxy/DNS/NRPT geçersiz kılmaları ve Defender/sertifika güven istisnaları. Her bulgu tam geri alma kaydıyla tek tek düzeltilebilir; makine kök CA'ları topluca kaldırılmaz. |
 | **Kurtarma** | DISM CheckHealth → ScanHealth → RestoreHealth → `sfc /scannow` → `chkdsk /scan`; çevrimdışı kaynak, yerel mod, canlı günlük ve sade rapor. |
 | **Ayarlar** | Dil, tema, geri yükleme noktası tercihi, günlük klasörü, ayar dışa/içe aktarma. |
 
@@ -223,6 +215,7 @@ gösterebilir. Özetini doğrulamadığınız bir dosyada bu uyarıyı atlamayı
 - **EXE sahtekârlığı engellenir.** Çıplak adlar ve uygulama klasörü/`PATH` içindeki dosyalar reddedilir.
 - **Korumalı yardımcı betikler.** PowerShell betikleri yalnızca Administrators/SYSTEM erişimli dizinde, rastgele adla oluşturulur ve silinir.
 - **Sessiz yeniden başlatma yok.** Bekleyen dosya silmeleri Kurtarma sayfasında görünür ve temizlenebilir.
+- **Öğe bazlı denetim düzeltmeleri.** İlke değerleri, hosts satırları, proxy'ler, DNS, uyandırma hazırlığı, Defender istisnaları ve sertifikalar değişmeden önce yedeklenir ve tam geri alma kaydıyla eski haline getirilir; toplu `netsh winsock reset` veya toplu sertifika silme yoktur.
 - **Kalıcı günlük.** `%LOCALAPPDATA%\MineManager\logs\MineManager.log`, 4 MB'ta döner.
 
 Ayrıntılı tehdit modeli: [docs/SAFETY.md](docs/SAFETY.md).
@@ -265,11 +258,18 @@ dist\tests\StartupTest.exe
 dist\tests\DiskAnalyzerTest.exe
 dist\tests\ServicesTest.exe
 dist\tests\LangOverrideTest.exe
+dist\tests\BootTrustTest.exe
+dist\tests\SleepWakeTest.exe
+dist\tests\ShellExtTest.exe
+dist\tests\BrowserAuditTest.exe
+dist\tests\NetAuditTest.exe
+dist\tests\TrustAuditTest.exe
 dist\tests\Smoke.exe dist\shots
 ```
 
-CI (`.github/workflows/ci.yml`) EXE'yi derler, ayrıştırıcı testlerini çalıştırır ve
-200 arayüz ekran görüntüsü üretir (10 sayfa × 5 genişlik × açık/koyu × 2 dil).
+CI (`.github/workflows/ci.yml`) EXE'yi derler, 13 test çalıştırılabilirini çalıştırır ve
+220 arayüz ekran görüntüsü üretir: 10 sayfa × 5 genişlik × açık/koyu × 2 dil, ayrıca
+beş denetim penceresi × açık/koyu × 2 dil.
 
 ## Veri konumları
 
@@ -281,6 +281,7 @@ CI (`.github/workflows/ci.yml`) EXE'yi derler, ayrıştırıcı testlerini çal�
 | Donanım anlık görüntüsü | `%LOCALAPPDATA%\MineManager\hardware.tsv` (hassas alanlar hash'li) |
 | Kayıt defteri/görev yedekleri | `%LOCALAPPDATA%\MineManager\backups` |
 | Çeviri geçersiz kılma | EXE yanında `lang\tr.ini` veya `%LOCALAPPDATA%\MineManager\lang\tr.ini` |
+| Denetim geri alma kayıtları | `%LOCALAPPDATA%\MineManager` altında `sleep-undo.tsv`, `shell-ext-undo.tsv`, `browser-policy-undo.tsv`, `network-undo.tsv`, `trust-undo.tsv` |
 
 Hiçbir veri yüklenmez. Kaldırmak için EXE'yi ve isterseniz
 `%LOCALAPPDATA%\MineManager` klasörünü silin.

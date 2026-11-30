@@ -63,6 +63,8 @@ namespace MineManager
             enable.Click += delegate { Toggle(true); };
             AeroButton disable = new AeroButton(L.T("Disable"));
             disable.Click += delegate { Toggle(false); };
+            AeroButton shell = new AeroButton(L.T("Shell extensions"));
+            shell.Click += delegate { ShowShellExtensions(); };
             AeroButton services = new AeroButton(L.T("Services"));
             services.Click += delegate { ShowServices(); };
             refresh.Tag = "refresh";
@@ -70,6 +72,7 @@ namespace MineManager
             disable.Tag = "disable";
             _cmd.AddButton(disable);
             _cmd.AddButton(enable);
+            _cmd.AddButton(shell);
             _cmd.AddButton(services);
             _cmd.AddButton(refresh);
 
@@ -81,6 +84,12 @@ namespace MineManager
         private void ShowServices()
         {
             using (ServicesForm d = new ServicesForm())
+                d.ShowDialog(FindForm());
+        }
+
+        private void ShowShellExtensions()
+        {
+            using (ShellExtForm d = new ShellExtForm())
                 d.ShowDialog(FindForm());
         }
 
