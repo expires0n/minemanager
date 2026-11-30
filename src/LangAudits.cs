@@ -366,6 +366,7 @@ namespace MineManager
             d["Warning"] = "Uyarı";
             d["Info"] = "Bilgi";
             d["Browser add-ons"] = "Tarayıcı eklentileri";
+            d["If this is a network adapter, Wake-on-LAN will stop working."] = "Bu bir ağ bağdaştırıcısıysa Wake-on-LAN çalışmayı durduracaktır.";
         }
     }
 }

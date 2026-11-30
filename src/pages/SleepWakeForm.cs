@@ -278,6 +278,7 @@ namespace MineManager
             string msg = arm
                 ? L.F("Allow {0} to wake this PC from sleep?", d.Name)
                 : L.F("Stop {0} from waking this PC?", d.Name);
+            if (!arm) msg += "\n\n" + L.T("If this is a network adapter, Wake-on-LAN will stop working.");
             if (!AeroDialog.Confirm(this, action, msg, action, L.T("Cancel"), "warn", !arm)) return;
             _busy = true;
             _btnArm.Enabled = false;

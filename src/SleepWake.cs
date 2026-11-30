@@ -219,7 +219,7 @@ namespace MineManager
                 q.ReverseDirection = true;
                 using (EventLogReader reader = new EventLogReader(q))
                 {
-                    for (int n = 0; n < 12; n++)
+                    for (int n = 0; n < 30; n++)
                     {
                         EventRecord rec = reader.ReadEvent();
                         if (rec == null) break;
