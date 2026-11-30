@@ -7,6 +7,11 @@ $text = Get-Content $changelog -Raw
 $clean = $Version.TrimStart('v')
 $pattern = "(?ms)^##\s*\[?" + [regex]::Escape($clean) + "\]?[^\r\n]*\r?\n(.*?)(?=^##\s|\z)"
 $m = [regex]::Match($text, $pattern)
+if (-not $m.Success -and $clean -match '^(?<base>.+?)-(?:beta|alpha|rc\d*)$') {
+  # A beta tag such as v0.9.4-beta still uses the 0.9.4 changelog section.
+  $pattern = "(?ms)^##\s*\[?" + [regex]::Escape($Matches['base']) + "\]?[^\r\n]*\r?\n(.*?)(?=^##\s|\z)"
+  $m = [regex]::Match($text, $pattern)
+}
 if (-not $m.Success) {
   $m = [regex]::Match($text, "(?ms)^##\s*\[?Unreleased\]?[^\r\n]*\r?\n(.*?)(?=^##\s|\z)")
 }
