@@ -41,6 +41,8 @@ if errorlevel 1 (
   exit /b 1
 )
 
+copy /Y "src\app.config" "dist\MineManager.exe.config" >nul
+
 echo.
 echo [OK] Derlendi: dist\MineManager.exe
 for %%F in ("dist\MineManager.exe") do echo      Boyut: %%~zF bayt

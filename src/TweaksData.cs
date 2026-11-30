@@ -258,10 +258,11 @@ namespace MineManager
             list.Add(new Tweak
             {
                 Id = "WPFTweaksDisableBitLocker",
-                Group = "essential",
+                Group = "advanced",
                 Title = "BitLocker - Disable",
-                Desc = "Disables BitLocker.",
-                Note = "",
+                Desc = "Decrypts the system drive and turns BitLocker off. The drive stays decrypted until you enable BitLocker again; without the recovery key or a TPM protector, re-enabling it needs a new recovery password.",
+                Note = "Save your BitLocker recovery key before continuing. On a laptop this removes at-rest encryption.",
+                Danger = true,
                 Link = "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/disablebitlocker",
                 Kind = "check",
                 TimeoutSec = 180,
@@ -281,7 +282,7 @@ namespace MineManager
                 Id = "WPFTweaksRestorePoint",
                 Group = "essential",
                 Title = "Restore Point - Create",
-                Desc = "Creates a restore point at runtime in case a revert is needed from WinUtil modifications.",
+                Desc = "Creates a System Restore checkpoint before further changes. The restore point is named after MineManager, not WinUtil.",
                 Note = "Restart Windows if System Restore was not enabled before.",
                 Link = "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/restorepoint",
                 Kind = "check",
@@ -295,7 +296,7 @@ namespace MineManager
           Enable-ComputerRestore -Drive $Env:SystemDrive
       }
 
-      Checkpoint-Computer -Description ""System Restore Point created by WinUtil"" -RestorePointType MODIFY_SETTINGS
+      Checkpoint-Computer -Description ""MineManager checkpoint"" -RestorePointType MODIFY_SETTINGS
       Write-Host ""System Restore Point Created Successfully"" -ForegroundColor Green",
             });
 
@@ -356,6 +357,7 @@ namespace MineManager
                 Id = "WPFTweaksDiskCleanup",
                 Group = "essential",
                 Title = "Disk Cleanup - Run",
+                Irreversible = true,
                 Desc = "Runs Disk Cleanup on Drive C: and removes old Windows Updates.",
                 Note = "",
                 Link = "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/diskcleanup",
@@ -371,6 +373,7 @@ namespace MineManager
                 Id = "WPFTweaksDeleteTempFiles",
                 Group = "essential",
                 Title = "Temporary Files - Remove",
+                Irreversible = true,
                 Desc = "Erases TEMP Folders.",
                 Note = "",
                 Link = "https://winutil.christitus.com/code-reference/tweaks/essential-tweaks/deletetempfiles",
@@ -553,6 +556,7 @@ namespace MineManager
                 Id = "WPFTweaksRemoveEdge",
                 Group = "advanced",
                 Title = "Microsoft Edge - Remove",
+                Irreversible = true,
                 Desc = "Uninstalls Microsoft Edge by creating dummy MicrosoftEdge.exe file in the legacy Edge folder. This tricks Windows into unlocking the official Edge uninstaller allowing for a system-level removal.",
                 Note = "Edge has no offline installer. Reinstall it from Microsoft if you need the browser back.",
                 Link = "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removeedge",
@@ -601,6 +605,7 @@ namespace MineManager
                 Id = "WPFTweaksRemoveOneDrive",
                 Group = "advanced",
                 Title = "Microsoft OneDrive - Remove",
+                Irreversible = true,
                 Desc = "Denies permission to remove OneDrive user files, then uses its own uninstaller to remove it and restores the original permission afterward.",
                 Note = "Reinstalling OneDrive needs the official installer; undo only restores the service.",
                 Link = "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/removeonedrive",
@@ -753,6 +758,7 @@ Write-Host ""OneSyncSvc was re-enabled. Reinstall OneDrive from the official ins
                 Id = "WPFTweaksWindowsAI",
                 Group = "advanced",
                 Title = "Windows AI - Disable And Remove",
+                Irreversible = true,
                 Desc = "Removes and disables all AI features/packages",
                 Note = "Restart Windows to finish removing the AI components.",
                 Link = "https://winutil.christitus.com/code-reference/tweaks/z--advanced-tweaks---caution/windowsai",

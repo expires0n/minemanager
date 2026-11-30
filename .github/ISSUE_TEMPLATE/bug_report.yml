@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in MineManager does not work as documented.
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Remove personal data from logs and screenshots before posting."
+  - type: input
+    id: version
+    attributes:
+      label: MineManager version
+      placeholder: "0.9.3"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows edition and build
+      placeholder: "Windows 11 Pro 24H2, 26100.xxxx"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual result
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log excerpt
+      description: "Settings → Open log folder. Remove names, serials and IP/MAC addresses."
+      render: text
+    validations:
+      required: false

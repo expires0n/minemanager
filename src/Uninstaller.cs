@@ -910,6 +910,13 @@ namespace MineManager
             }
 
             exe = NormalizeUninstallCommand(exe);
+            string safeExe = Paths.Resolve(exe);
+            if (safeExe.Length == 0)
+            {
+                error = L.T("The uninstaller could not be started.");
+                return -1;
+            }
+            exe = safeExe;
             try
             {
                 ProcessStartInfo psi = new ProcessStartInfo(exe, args == null ? "" : args);
@@ -963,7 +970,9 @@ namespace MineManager
 
             try
             {
-                ProcessStartInfo psi = new ProcessStartInfo("reg.exe",
+                string regExe = Paths.Resolve("reg.exe");
+                if (regExe.Length == 0) return "";
+                ProcessStartInfo psi = new ProcessStartInfo(regExe,
                     "export \"" + regPath + "\" \"" + file + "\" /y");
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
@@ -1322,7 +1331,13 @@ namespace MineManager
             status = "";
             try
             {
-                ProcessStartInfo psi = new ProcessStartInfo(exe, args == null ? "" : args);
+                string safe = Paths.Resolve(exe);
+                if (safe.Length == 0)
+                {
+                    status = L.T("The uninstaller could not be started.");
+                    return -2;
+                }
+                ProcessStartInfo psi = new ProcessStartInfo(safe, args == null ? "" : args);
                 psi.UseShellExecute = true;
                 string wd = UninstallerCatalog.WorkingDirectory(exe);
                 if (wd.Length > 0) psi.WorkingDirectory = wd;

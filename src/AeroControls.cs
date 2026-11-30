@@ -242,6 +242,12 @@ namespace MineManager
             AccessibleName = text;
         }
 
+        protected override void OnTextChanged(EventArgs e)
+        {
+            AccessibleName = Text;
+            base.OnTextChanged(e);
+        }
+
         public bool Checked
         {
             get { return _checked; }
@@ -350,7 +356,8 @@ namespace MineManager
             Box.BackColor = Theme.Surface;
             Box.ForeColor = Theme.Text;
             Box.Font = Aero.Body;
-            Box.AccessibleName = placeholder;
+            Box.AccessibleName = placeholder.Length > 0 ? placeholder : L.T("Search");
+            Box.AccessibleDescription = placeholder;
             Box.SetBounds(22, 3, 100, 16);
             Controls.Add(Box);
             Cursor = Cursors.IBeam;
@@ -797,12 +804,14 @@ namespace MineManager
             _titleText = title ?? "";
             _hintText = hint ?? "";
             AccessibleName = _titleText;
+            AccessibleDescription = _hintText;
             LayoutBar();
         }
 
         public void SetHint(string hint)
         {
             _hintText = hint ?? "";
+            AccessibleDescription = _hintText;
             LayoutBar();
         }
 

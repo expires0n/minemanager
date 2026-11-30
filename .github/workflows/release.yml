@@ -13,19 +13,41 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   portable:
     name: Build portable zip
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
-      - name: Build EXE and portable zip
+      - name: Build EXE
+        shell: cmd
+        run: build.bat < nul
+
+      - name: Optional Authenticode signing
+        shell: pwsh
+        env:
+          SIGN_PFX_BASE64: ${{ secrets.SIGN_PFX_BASE64 }}
+          SIGN_PFX_PASSWORD: ${{ secrets.SIGN_PFX_PASSWORD }}
+        run: |
+          if (-not $env:SIGN_PFX_BASE64) { Write-Host "No signing certificate secret; the build stays unsigned."; exit 0 }
+          $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGN_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw "signtool.exe was not found in the Windows SDK." }
+          & $signtool.FullName sign /fd SHA256 /f $pfx /p $env:SIGN_PFX_PASSWORD /tr http://timestamp.digicert.com /td SHA256 dist\MineManager.exe
+          if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed." }
+          Remove-Item $pfx -Force
+
+      - name: Package portable zip
         shell: pwsh
         run: |
           $version = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "dev" }
-          ./packaging/make-portable.ps1 -Version $version
+          ./packaging/make-portable.ps1 -Version $version -SkipBuild
           $zip = "MineManager-$version-portable.zip"
           if (-not (Test-Path $zip)) { throw "Expected package was not created: $zip" }
           "ZIP_NAME=$zip" >> $env:GITHUB_ENV
@@ -33,13 +55,17 @@ jobs:
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $zip" | Set-Content -Encoding ascii SHA256SUMS.txt
 
+      - name: Generate release notes from CHANGELOG
+        shell: pwsh
+        run: ./tools/make-release-notes.ps1 -Version $env:VERSION
+
       - name: Verify package contents and file version
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $entries = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $env:ZIP_NAME)).Entries |
             ForEach-Object { $_.FullName }
-          $required = @("MineManager.exe", "README.md", "LICENSE", "NOTICE", "PORTABLE-README.txt")
+          $required = @("MineManager.exe", "MineManager.exe.config", "README.md", "LICENSE", "NOTICE", "PORTABLE-README.txt")
           foreach ($file in $required) {
             if ($entries -notcontains $file) { throw "Portable zip is missing $file" }
           }
@@ -48,13 +74,19 @@ jobs:
           if ($exe.Length -ge 1MB) { throw "Unexpected EXE size: $($exe.Length) bytes" }
 
       - name: Upload workflow artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
         with:
           name: portable-zip
           path: |
             ${{ env.ZIP_NAME }}
             SHA256SUMS.txt
           if-no-files-found: error
+
+      - name: Attest build provenance (public repositories)
+        continue-on-error: true
+        uses: actions/attest-build-provenance@7668571508540a607bdfd90a87a560489fe372eb # v2.1.0
+        with:
+          subject-path: "MineManager-*-portable.zip"
 
       - name: Publish GitHub pre-release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -66,7 +98,7 @@ jobs:
             'release', 'create', $env:VERSION,
             $env:ZIP_NAME, 'SHA256SUMS.txt',
             '--title', "MineManager $($env:VERSION)",
-            '--notes-file', 'packaging\RELEASE-NOTES.md',
+            '--notes-file', 'packaging\RELEASE-NOTES.generated.md',
             '--verify-tag'
           )
           # Tags with a pre-release suffix such as v1.1.0-beta stay a GitHub pre-release.

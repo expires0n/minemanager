@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 
@@ -140,6 +142,17 @@ namespace MineManager
             Process started = null;
             try
             {
+                string resolved = Paths.Resolve(exe);
+                if (resolved.Length == 0)
+                {
+                    r.ExitCode = -1;
+                    r.Output = L.F("The executable could not be resolved safely: {0}", exe);
+                    AppLog.Warn(r.Output);
+                    if (onLine != null) { try { onLine(r.Output); } catch { } }
+                    return r;
+                }
+                exe = resolved;
+                AppLog.Info("RUN " + Path.GetFileName(exe) + " " + Short(args));
                 ProcessStartInfo psi = new ProcessStartInfo(exe, args ?? "");
                 psi.UseShellExecute = false;
                 psi.CreateNoWindow = true;
@@ -195,25 +208,81 @@ namespace MineManager
             finally
             {
                 Untrack(started);
+                AppLog.Info("EXIT " + r.ExitCode + (r.TimedOut ? " (timeout)" : "") +
+                    (r.Cancelled ? " (cancelled)" : "") + " " + Path.GetFileName(exe));
             }
             return r;
         }
 
-        /// <summary>Runs a PowerShell script from a temp .ps1 (avoids -EncodedCommand AV heuristics).</summary>
-        public static RunResult RunPowerShell(string script, int timeoutSec, Action<string> onLine, CancelFlag cancel)
+        private static string Short(string text)
         {
-            string dir = Path.Combine(Path.GetTempPath(), "MineManager");
-            string file = Path.Combine(dir, "mm-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".ps1");
+            if (string.IsNullOrEmpty(text)) return "";
+            string s = text.Replace("\r", " ").Replace("\n", " ").Trim();
+            return s.Length <= 240 ? s : s.Substring(0, 237) + "...";
+        }
+
+        /// <summary>
+        /// Directory for generated PowerShell scripts. It is created under ProgramData
+        /// and its ACL is replaced with Administrators + SYSTEM full control, so an
+        /// unprivileged process running as the same user cannot swap the script between
+        /// the write and the elevated execution.
+        /// </summary>
+        private static string SecureScriptDir()
+        {
+            string dir = Path.Combine(Paths.CommonFiles, "MineManager", "run");
             try
             {
                 Directory.CreateDirectory(dir);
-                File.WriteAllText(file,
-                    "$ProgressPreference='SilentlyContinue';" + Environment.NewLine +
-                    "[Console]::OutputEncoding=[Text.Encoding]::UTF8;" + Environment.NewLine +
-                    "$ErrorActionPreference='Continue';" + Environment.NewLine +
-                    (script ?? "") + Environment.NewLine,
-                    new UTF8Encoding(false));
-                string args = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + file + "\"";
+                DirectoryInfo di = new DirectoryInfo(dir);
+                DirectorySecurity sec = di.GetAccessControl();
+                sec.SetAccessRuleProtection(true, false);
+                SecurityIdentifier admins = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
+                SecurityIdentifier system = new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null);
+                sec.AddAccessRule(new FileSystemAccessRule(admins, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None,
+                    AccessControlType.Allow));
+                sec.AddAccessRule(new FileSystemAccessRule(system, FileSystemRights.FullControl,
+                    InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None,
+                    AccessControlType.Allow));
+                di.SetAccessControl(sec);
+                return dir;
+            }
+            catch (Exception ex)
+            {
+                AppLog.Warn("Could not secure the PowerShell script directory " + dir + ": " + ex.Message);
+                return "";
+            }
+        }
+
+        /// <summary>Runs a PowerShell script from a protected .ps1 (avoids -EncodedCommand AV heuristics).</summary>
+        public static RunResult RunPowerShell(string script, int timeoutSec, Action<string> onLine, CancelFlag cancel)
+        {
+            string dir = SecureScriptDir();
+            if (dir.Length == 0)
+            {
+                RunResult bad = new RunResult();
+                bad.ExitCode = -1;
+                bad.Output = L.T("The protected script directory could not be prepared.");
+                if (onLine != null) { try { onLine(bad.Output); } catch { } }
+                return bad;
+            }
+            string file = Path.Combine(dir, "mm-" + Guid.NewGuid().ToString("N").Substring(0, 8) + ".ps1");
+            try
+            {
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("$ProgressPreference='SilentlyContinue'");
+                sb.AppendLine("[Console]::OutputEncoding=[Text.Encoding]::UTF8");
+                sb.AppendLine("$ErrorActionPreference='Stop'");
+                sb.AppendLine("$LASTEXITCODE=0");
+                sb.AppendLine("try {");
+                sb.AppendLine(script ?? "");
+                sb.AppendLine("} catch {");
+                sb.AppendLine("  [Console]::Error.WriteLine('MineManager: ' + $_.Exception.Message)");
+                sb.AppendLine("  exit 1");
+                sb.AppendLine("}");
+                sb.AppendLine("if ($LASTEXITCODE -ne 0) { [Console]::Error.WriteLine('MineManager: native command exited with ' + $LASTEXITCODE); exit $LASTEXITCODE }");
+                File.WriteAllText(file, sb.ToString(), new UTF8Encoding(false));
+                string args = "-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + file + "\"";
                 return Run(PowerShellPath, args, timeoutSec, onLine, cancel);
             }
             catch (Exception ex)
@@ -221,6 +290,7 @@ namespace MineManager
                 RunResult r = new RunResult();
                 r.ExitCode = -1;
                 r.Output = ex.Message;
+                AppLog.Exception("Preparing the PowerShell script failed", ex);
                 if (onLine != null) { try { onLine(ex.Message); } catch { } }
                 return r;
             }
@@ -254,11 +324,19 @@ namespace MineManager
             error = "";
             try
             {
-                ProcessStartInfo psi = new ProcessStartInfo(exe, args ?? "");
+                string resolved = Paths.Resolve(exe);
+                if (resolved.Length == 0)
+                {
+                    error = L.F("The executable could not be resolved safely: {0}", exe);
+                    AppLog.Warn(error);
+                    return false;
+                }
+                ProcessStartInfo psi = new ProcessStartInfo(resolved, args ?? "");
                 psi.UseShellExecute = true;
                 if (!string.IsNullOrEmpty(workingDir) && Directory.Exists(workingDir))
                     psi.WorkingDirectory = workingDir;
                 Process.Start(psi);
+                AppLog.Info("START " + Path.GetFileName(resolved) + " " + Short(args));
                 return true;
             }
             catch (Exception ex)

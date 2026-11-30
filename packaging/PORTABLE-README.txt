@@ -9,6 +9,9 @@ This folder is the complete application. There is nothing to install.
 3. Pick a page in the left navigation.
 4. Optional: Settings -> Language -> Turkce, Settings -> Appearance -> Dark.
 
+Keep MineManager.exe.config beside the EXE; it enables the Windows 10/11 DPI
+and runtime settings the app expects.
+
 Files the app may create next to the EXE:
   MineManager.ini          your settings (language, theme)
   MineManager.undo.tsv     tweak undo snapshot

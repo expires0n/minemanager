@@ -117,20 +117,22 @@ namespace MineManager
         public static Color GlowColor = Color.FromArgb(97, 122, 190, 250);
 
         // -------------------------------------------------------------- metrics
-        public const int TitleBarH = 30;
-        public const int CaptionW = 26;
-        public const int CaptionH = 17;
-        public const int CaptionGap = 2;
-        public const int ButtonH = 23;
-        public const int FieldH = 22;
-        public const int RowH = 24;
-        public const int StatusH = 22;
-        public const int RadiusWindow = 8;
-        public const int RadiusControl = 3;
-        public const int RadiusField = 2;
-        public const int GlassPad = 4;
-        public const int NavW = 190;
-        public const int NavCompactW = 46;
+        // 96-DPI design units, scaled by Dpi.Factor at runtime. They are properties,
+        // not constants, so a 150% display gets a 36 px row instead of a 24 px one.
+        public static int TitleBarH { get { return Dpi.Scale(30); } }
+        public static int CaptionW { get { return Dpi.Scale(26); } }
+        public static int CaptionH { get { return Dpi.Scale(17); } }
+        public static int CaptionGap { get { return Dpi.Scale(2); } }
+        public static int ButtonH { get { return Dpi.Scale(23); } }
+        public static int FieldH { get { return Dpi.Scale(22); } }
+        public static int RowH { get { return Dpi.Scale(24); } }
+        public static int StatusH { get { return Dpi.Scale(22); } }
+        public static int RadiusWindow { get { return Dpi.Scale(8); } }
+        public static int RadiusControl { get { return Dpi.Scale(3); } }
+        public static int RadiusField { get { return Dpi.Scale(2); } }
+        public static int GlassPad { get { return Dpi.Scale(4); } }
+        public static int NavW { get { return Dpi.Scale(190); } }
+        public static int NavCompactW { get { return Dpi.Scale(46); } }
 
         // --------------------------------------------------------------- type
         public static readonly Font Body = new Font("Segoe UI", 9f, FontStyle.Regular, GraphicsUnit.Point);
@@ -526,6 +528,10 @@ namespace MineManager
                             new PointF(r.X + 5, r.Y + r.Height - 6),
                             new PointF(r.X + 4, r.Y + 5)
                         });
+                        break;
+                    case "power":
+                        g.DrawArc(pen, cx - 5, cy - 5, 10, 10, -55, 290);
+                        g.DrawLine(pen, cx, cy - 7, cx, cy + 1);
                         break;
                     case "repair":
                         g.DrawArc(pen, r.X + 2, r.Y + 2, r.Width - 4, r.Height - 4, 35, 285);

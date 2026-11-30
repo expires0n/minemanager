@@ -211,6 +211,13 @@ namespace MineManager
         [DllImport("kernel32.dll")]
         public static extern ulong GetTickCount64();
 
+        /// <summary>Code page of the attached console (OEM), not the user's UI language.</summary>
+        [DllImport("kernel32.dll")]
+        public static extern uint GetConsoleOutputCP();
+
+        [DllImport("kernel32.dll")]
+        public static extern uint GetOEMCP();
+
         public static bool IsAdmin()
         {
             try

@@ -703,7 +703,9 @@ namespace MineManager
                     if (name.Length > 120) name = name.Substring(0, 120);
                     string file = Path.Combine(dir, name + ".reg");
 
-                    ProcessStartInfo psi = new ProcessStartInfo("reg.exe",
+                    string regExe = Paths.Resolve("reg.exe");
+                    if (regExe.Length == 0) continue;
+                    ProcessStartInfo psi = new ProcessStartInfo(regExe,
                         "export \"" + key + "\" \"" + file + "\" /y");
                     psi.UseShellExecute = false;
                     psi.CreateNoWindow = true;

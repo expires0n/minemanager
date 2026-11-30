@@ -71,6 +71,8 @@ namespace MineManager
         public int TimeoutSec = 180;
         public bool Danger;
         public bool NeedsRestart;
+        /// <summary>True when the catalogue knows there is no working undo path (no UndoScript and no snapshotable state).</summary>
+        public bool Irreversible;
 
         public bool HasState
         {
@@ -794,7 +796,7 @@ namespace MineManager
         /// registry values too) of this tweak before the first write. The whole file
         /// is rewritten and closed, so it is on disk before anything changes.
         /// </summary>
-        private static void WriteSnapshot(Tweak t, Action<string> log)
+        private static bool WriteSnapshot(Tweak t, Action<string> log)
         {
             string file = SnapshotPath;
             List<SnapRec> fresh = new List<SnapRec>();
@@ -811,11 +813,12 @@ namespace MineManager
                 if (svc[i] == null) continue;
                 fresh.Add(CaptureRecord(t.Id, ServicePath(svc[i].Name), "Start"));
             }
-            if (fresh.Count == 0) return;
+            if (fresh.Count == 0) return true;
             if (file.Length == 0)
             {
-                Say(log, L.T("The undo snapshot path is unavailable; undo will use the built-in defaults."));
-                return;
+                Say(log, L.T("The undo snapshot path is unavailable."));
+                AppLog.Error("Undo snapshot path is unavailable for " + t.Id);
+                return false;
             }
 
             try
@@ -843,10 +846,13 @@ namespace MineManager
                     SaveSnapshotFile(all, file);
                 }
                 Say(log, L.F("Snapshot saved: {0}", file));
+                return true;
             }
             catch (Exception ex)
             {
                 Say(log, L.F("The undo snapshot could not be saved: {0}", ex.Message));
+                AppLog.Exception("Saving the undo snapshot failed", ex);
+                return false;
             }
         }
 
@@ -884,8 +890,7 @@ namespace MineManager
         {
             if (all.Count == 0)
             {
-                try { if (File.Exists(file)) File.Delete(file); }
-                catch { }
+                if (File.Exists(file)) File.Delete(file);
                 return;
             }
             StringBuilder sb = new StringBuilder();
@@ -1063,9 +1068,27 @@ namespace MineManager
                 lines.Add(L.F("TASK {0} = {1}", tsk[i].Name, want));
             }
 
-            string script = undo ? t.UndoScript : t.Script;
-            if (script != null && script.Trim().Length > 0)
-                lines.Add(L.F("RUN powershell: {0}", FirstCodeLine(script)));
+            if (!undo && t.Danger)
+                lines.Add(L.T("DANGER: this tweak can break Windows or remove a feature."));
+            if (!undo && t.Irreversible)
+                lines.Add(L.T("NO UNDO: MineManager cannot restore this automatically."));
+
+            string script = undo ? (t.UndoScript ?? "") : (t.Script ?? "");
+            if (script.Trim().Length > 0)
+            {
+                string[] code = script.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+                int shown = 0;
+                for (int i = 0; i < code.Length; i++)
+                {
+                    string line = code[i].TrimEnd();
+                    if (line.Trim().Length == 0) continue;
+                    if (shown == 0) lines.Add(L.F("RUN powershell ({0} lines):", code.Length));
+                    if (shown >= 60) { lines.Add(L.F("… and {0} more script lines", code.Length - shown)); break; }
+                    lines.Add("  " + OneLine(line));
+                    shown++;
+                }
+                if (shown == 0) lines.Add(L.F("RUN powershell: {0}", FirstCodeLine(script)));
+            }
 
             return lines;
         }
@@ -1089,7 +1112,11 @@ namespace MineManager
                 }
 
                 bool hasState = t.HasState;
-                if (!undo && hasState) WriteSnapshot(t, log);
+                if (!undo && hasState && !WriteSnapshot(t, log))
+                {
+                    Say(log, L.T("The undo snapshot could not be saved, so nothing was changed."));
+                    return false;
+                }
 
                 List<UndoStep> trail = new List<UndoStep>();
                 int conflicts = 0;
@@ -1232,6 +1259,13 @@ namespace MineManager
             Action<int, int, Tweak, bool> progress, CancelFlag cancel)
         {
             if (items == null || items.Count == 0) return;
+            if (!undo && AppSettings.RestorePointBeforeDanger && HasDanger(items))
+            {
+                Say(log, L.T("Creating a System Restore point before the dangerous changes..."));
+                string restoreError;
+                if (!RestorePoint.Create(Title(items), out restoreError))
+                    Say(log, L.F("Restore point was not created: {0}", restoreError));
+            }
             int total = items.Count;
             for (int i = 0; i < total; i++)
             {
@@ -1261,6 +1295,26 @@ namespace MineManager
             }
         }
 
+        public static bool IsDangerous(Tweak t)
+        {
+            return t != null && (t.Danger || t.Irreversible);
+        }
+
+        private static bool HasDanger(IList<Tweak> items)
+        {
+            for (int i = 0; i < items.Count; i++)
+                if (IsDangerous(items[i]) && !string.Equals(items[i].Id, "WPFTweaksRestorePoint", StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
+
+        private static string Title(IList<Tweak> items)
+        {
+            for (int i = 0; i < items.Count; i++)
+                if (IsDangerous(items[i]) && items[i].Title.Length > 0) return L.T(items[i].Title);
+            return L.T("system changes");
+        }
+
         /// <summary>True when at least one selected tweak has a probe-able applied state.</summary>
         public static bool AnyApplied(IList<Tweak> items)
         {
@@ -1278,18 +1332,51 @@ namespace MineManager
             return false;
         }
 
+        private static string _snapshotPath;
+
+        /// <summary>
+        /// Portable mode keeps the undo file next to the EXE. When that folder is
+        /// read-only (Program Files) the file moves to %LOCALAPPDATA% instead of
+        /// silently failing and leaving the user without an undo record.
+        /// </summary>
         public static string SnapshotPath
         {
             get
             {
+                if (_snapshotPath != null) return _snapshotPath;
+                string portable = "";
                 try
                 {
-                    return System.IO.Path.Combine(
+                    portable = System.IO.Path.Combine(
                         System.IO.Path.GetDirectoryName(System.Windows.Forms.Application.ExecutablePath),
                         "MineManager.undo.tsv");
+                    if (File.Exists(portable) || CanWrite(portable))
+                    {
+                        _snapshotPath = portable;
+                        return _snapshotPath;
+                    }
                 }
-                catch { return ""; }
+                catch { }
+                try
+                {
+                    string dir = System.IO.Path.Combine(Paths.LocalAppData, "MineManager");
+                    Directory.CreateDirectory(dir);
+                    _snapshotPath = System.IO.Path.Combine(dir, "MineManager.undo.tsv");
+                }
+                catch { _snapshotPath = portable; }
+                return _snapshotPath;
             }
+        }
+
+        private static bool CanWrite(string file)
+        {
+            string probe = file + "." + Guid.NewGuid().ToString("N").Substring(0, 6);
+            try
+            {
+                using (FileStream fs = new FileStream(probe, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose)) { }
+                return true;
+            }
+            catch { return false; }
         }
 
         // =============================================================== utils

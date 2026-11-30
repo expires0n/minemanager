@@ -19,6 +19,10 @@ namespace MineManager
         {
             string outDir = args.Length > 0 ? args[0] : Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "shots");
             Directory.CreateDirectory(outDir);
+            int dpi = 0;
+            if (args.Length > 1) int.TryParse(args[1], out dpi);
+            if (dpi > 0) Dpi.Set(dpi, dpi);
+            string dpiTag = dpi > 0 ? "-dpi" + dpi : "";
 
             AppSettings.Load();
             AppSettings.Dark = false;
@@ -43,7 +47,7 @@ namespace MineManager
                             f.ClientSize = new Size(w, w < 700 ? 620 : 720);
                             f.Show();
                             Application.DoEvents();
-                            for (int page = 0; page < 9; page++)
+                            for (int page = 0; page < 10; page++)
                             {
                                 try
                                 {
@@ -59,7 +63,7 @@ namespace MineManager
                                     Console.WriteLine("page " + page + " failed: " + ex.Message);
                                 }
                                 Dump(f, Path.Combine(outDir,
-                                    string.Format("{0}-{1}-{2}-p{3}.png", lang, dark ? "dark" : "light", w, page)));
+                                    string.Format("{0}-{1}-{2}{3}-p{4}.png", lang, dark ? "dark" : "light", w, dpiTag, page)));
                             }
                             f.Hide();
                         }

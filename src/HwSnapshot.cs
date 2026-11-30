@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace MineManager
@@ -18,8 +19,12 @@ namespace MineManager
             {
                 try
                 {
-                    return Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
-                        "MineManager-hardware.tsv");
+                    // Not next to the EXE: a portable folder is often shared, zipped or
+                    // synced, and serial numbers do not belong in that folder.
+                    string dir = Path.Combine(Environment.GetFolderPath(
+                        Environment.SpecialFolder.LocalApplicationData), "MineManager");
+                    Directory.CreateDirectory(dir);
+                    return Path.Combine(dir, "hardware.tsv");
                 }
                 catch { return ""; }
             }
@@ -56,6 +61,11 @@ namespace MineManager
                     continue;
                 }
                 if (string.Equals(Norm(prev), Norm(kv.Value), StringComparison.OrdinalIgnoreCase)) continue;
+                if (Privacy.SensitiveLabel(kv.Key))
+                {
+                    diff.Add(L.F("· changed (identifier hidden): {0}", kv.Key));
+                    continue;
+                }
                 if (Norm(prev).Length == 0)
                     diff.Add(L.F("+ data appeared: {0} = {1}", kv.Key, kv.Value));
                 else if (Norm(kv.Value).Length == 0)
@@ -67,6 +77,11 @@ namespace MineManager
             {
                 if (now.ContainsKey(kv.Key)) continue;
                 if (Norm(kv.Value).Length == 0) continue;
+                if (Privacy.SensitiveLabel(kv.Key))
+                {
+                    diff.Add(L.F("- missing (identifier hidden): {0}", kv.Key));
+                    continue;
+                }
                 diff.Add(L.F("- missing: {0} (was: {1})", kv.Key, kv.Value));
             }
             return diff;
@@ -107,7 +122,12 @@ namespace MineManager
                 {
                     SpecRow r = sec.Rows[j];
                     if (r == null) continue;
-                    map[sec.Title + " · " + r.Name] = r.Value ?? "";
+                    string key = sec.Title + " · " + r.Name;
+                    string val = r.Value ?? "";
+                    // A one-way fingerprint still detects a swap without storing the
+                    // serial number, UUID or MAC address in a readable file.
+                    if (Privacy.SensitiveLabel(key)) val = Fingerprint(val);
+                    map[key] = val;
                 }
             }
             return map;
@@ -137,6 +157,24 @@ namespace MineManager
         private static string Norm(string s)
         {
             return (s ?? "").Trim();
+        }
+
+        /// <summary>Stable per machine and user, but not reversible in practice.</summary>
+        private static string Fingerprint(string value)
+        {
+            if (string.IsNullOrEmpty(value)) return "";
+            try
+            {
+                string salt = Environment.MachineName + "\\" + Environment.UserName + "|" + value;
+                using (SHA256 sha = SHA256.Create())
+                {
+                    byte[] hash = sha.ComputeHash(Encoding.UTF8.GetBytes(salt));
+                    StringBuilder hex = new StringBuilder("sha256:");
+                    for (int i = 0; i < 8; i++) hex.Append(hash[i].ToString("x2"));
+                    return hex.ToString();
+                }
+            }
+            catch { return "sha256:unavailable"; }
         }
     }
 }

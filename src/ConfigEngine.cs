@@ -63,6 +63,8 @@ namespace MineManager
                 if (h == "psprofile-install") return RunProfile(true, log, cancel, out error);
                 if (h == "psprofile-remove") return RunProfile(false, log, cancel, out error);
                 if (h == "ssh") return RunSsh(item, log, cancel, out error);
+                if (h == "ssh-remove") return RunSshRemove(item, log, cancel, out error);
+                if (h == "wu-cleanup") return RunUpdateCleanup(item, log, cancel, out error);
 
                 if (item.HasFeatures) return InstallFeatures(item, log, cancel, out error);
 
@@ -458,6 +460,54 @@ namespace MineManager
 
             Log(log, L.T("Windows Update has been reset. Restart the computer."));
             _lastRestart = true;
+            CleanupUpdateBackups(log, stamp);
+            return true;
+        }
+
+        /// <summary>
+        /// A reset leaves SoftwareDistribution.&lt;stamp&gt; and catroot2.&lt;stamp&gt; on
+        /// disk forever. Remove backups older than seven days; the fresh backup from
+        /// this reset is kept so a failed update can still be diagnosed.
+        /// </summary>
+        private static void CleanupUpdateBackups(Action<string> log, string currentStamp)
+        {
+            try
+            {
+                string root = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                CleanupOldFolders(root, "SoftwareDistribution.*", currentStamp, log);
+                CleanupOldFolders(Path.Combine(root, "System32"), "catroot2.*", currentStamp, log);
+            }
+            catch (Exception ex) { Log(log, "  " + ex.Message); }
+        }
+
+        private static void CleanupOldFolders(string dir, string pattern, string currentStamp, Action<string> log)
+        {
+            try
+            {
+                string[] found = Directory.GetDirectories(dir, pattern);
+                for (int i = 0; i < found.Length; i++)
+                {
+                    string name = Path.GetFileName(found[i]);
+                    if (name.EndsWith(currentStamp, StringComparison.OrdinalIgnoreCase)) continue;
+                    DateTime when;
+                    try { when = Directory.GetLastWriteTimeUtc(found[i]); } catch { continue; }
+                    if ((DateTime.UtcNow - when).TotalDays < 7) continue;
+                    int errors;
+                    FileTools.DeletePath(found[i], out errors);
+                    Log(log, errors == 0 ? L.F("Removed old update backup: {0}", found[i])
+                        : L.F("Old update backup could not be fully removed: {0}", found[i]));
+                }
+            }
+            catch { }
+        }
+
+        private static bool RunUpdateCleanup(ConfigItem item, Action<string> log, CancelFlag cancel,
+            out string error)
+        {
+            error = "";
+            Log(log, L.T("Removing old Windows Update cache backups..."));
+            CleanupUpdateBackups(log, "");
+            Log(log, L.T("The update cache backup cleanup finished."));
             return true;
         }
 
@@ -952,6 +1002,36 @@ exit 1
             string host = Environment.MachineName;
             Log(log, L.F("OpenSSH Server is enabled. Connect with: ssh {0}@{1}",
                 Environment.UserName, host));
+            return true;
+        }
+
+        private static bool RunSshRemove(ConfigItem item, Action<string> log, CancelFlag cancel,
+            out string error)
+        {
+            error = "";
+            int t = item.Timeout;
+            Log(log, L.T("Stopping and disabling the SSH server..."));
+            ProcRunner.Run(Sys("sc.exe"), "stop sshd", t, log, cancel);
+            ProcRunner.Run(Sys("sc.exe"), "config sshd start= disabled", t, log, cancel);
+            ProcRunner.Run(Sys("netsh.exe"),
+                "advfirewall firewall delete rule name=\"OpenSSH Server (MineManager)\"", t, log, cancel);
+
+            Log(log, L.T("Removing the OpenSSH Server capability..."));
+            RunResult r = ProcRunner.Run(Sys("dism.exe"),
+                "/online /remove-capability /capabilityname:OpenSSH.Server~~~~0.0.1.0", -1, log, cancel);
+            if (Stopped(cancel) || r.Cancelled) { error = L.T("Cancelled."); return false; }
+            if (r.ExitCode == 3010)
+            {
+                Log(log, L.T("The OpenSSH Server capability was removed. A restart is required."));
+                _lastRestart = true;
+            }
+            else if (!r.Ok)
+            {
+                error = ExitError(L.T("Removing the OpenSSH Server capability"), r);
+                Log(log, error);
+                return false;
+            }
+            Log(log, L.T("OpenSSH Server is disabled and its MineManager firewall rule is gone."));
             return true;
         }
 

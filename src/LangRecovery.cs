@@ -15,8 +15,34 @@ namespace MineManager
             d["System file scan & repair · one button"] = "Sistem dosyası tarama ve onarım · tek tuş";
             d["Recovery steps"] = "Kurtarma adımları";
             d["Image → system files → disk"] = "İmaj → sistem dosyaları → disk";
-            d["DISM repairs the Windows image; SFC repairs protected system files; CHKDSK scans the system drive. This can take 30–60 minutes."] =
-                "DISM imajı, SFC sistem dosyalarını onarır; CHKDSK diski tarar. 30–60 dakika sürebilir.";
+            d["DISM repairs the Windows image; SFC repairs protected system files; CHKDSK scans the system drive. This can take 30–60 minutes. There is no automatic timeout: Stop cancels the current tool safely."] =
+                "DISM imajı, SFC sistem dosyalarını onarır; CHKDSK diski tarar. 30–60 dakika sürebilir. Otomatik zaman aşımı yoktur: Durdur, çalışan aracı güvenle iptal eder.";
+            d["Local source only (no Windows Update)"] = "Yalnızca yerel kaynak (Windows Update yok)";
+            d["Offline source..."] = "Çevrimdışı kaynak...";
+            d["No offline source selected"] = "Çevrimdışı kaynak seçilmedi";
+            d["Select a mounted Windows ISO or a folder that contains install.wim/install.esd."] =
+                "Bağlanmış bir Windows ISO'su veya install.wim/install.esd içeren bir klasör seçin.";
+            d["Boot queue"] = "Önyükleme kuyruğu";
+            d["Pending deletes"] = "Bekleyen silmeler";
+            d["The boot-time delete queue is empty."] = "Önyüklemede silme kuyruğu boş.";
+            d["Windows will delete {0} item(s) before the next boot:"] =
+                "Windows sonraki önyüklemeden önce {0} öğeyi silecek:";
+            d["… and {0} more"] = "… ve {0} tane daha";
+            d["Clear the whole queue? Files stay on disk; Windows will no longer delete them at boot."] =
+                "Tüm kuyruk temizlensin mi? Dosyalar diskte kalır; Windows artık önyüklemede silmez.";
+            d["Clear queue"] = "Kuyruğu temizle";
+            d["The boot-time delete queue was cleared."] = "Önyüklemede silme kuyruğu temizlendi.";
+            d["Boot queue cleared."] = "Önyükleme kuyruğu temizlendi.";
+            d["The boot queue could not be cleared."] = "Önyükleme kuyruğu temizlenemedi.";
+            d["No offline source is selected; /LimitAccess may fail with 0x800f081f on a damaged image."] =
+                "Çevrimdışı kaynak seçilmedi; /LimitAccess hasarlı imajda 0x800f081f ile başarısız olabilir.";
+            d["Windows Update downloads are blocked (/LimitAccess)."] =
+                "Windows Update indirmeleri engellendi (/LimitAccess).";
+            d["DISM may download repair files from Windows Update."] =
+                "DISM onarım dosyalarını Windows Update'ten indirebilir.";
+            d["DISM, SFC and CHKDSK run one after another with administrator rights. Save your work and close other installers first. The app stays open; a restart may be needed at the end. There is no automatic timeout; Stop cancels the current tool."] =
+                "DISM, SFC ve CHKDSK yönetici haklarıyla sırayla çalışır. Önce işinizi kaydedin ve diğer kurulumları kapatın. Uygulama açık kalır; sonunda yeniden başlatma gerekebilir. Otomatik zaman aşımı yoktur; Durdur çalışan aracı iptal eder.";
+            d["Offline source: {0}"] = "Çevrimdışı kaynak: {0}";
             d["Check the image for corruption"] = "İmajda bozulma var mı kontrol et";
             d["Scan the image for damage"] = "İmajı hasar için tara";
             d["Repair the Windows image"] = "Windows imajını onar";

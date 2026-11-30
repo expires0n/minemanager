@@ -14,16 +14,17 @@ namespace MineManager
     /// </summary>
     internal class RecoveryPage : UserControl
     {
-        private const int CardH = 332;
-        private const int RowTop = 74;
-        private const int RowH = 42;
+        private static int CardH { get { return Dpi.Scale(372); } }
+        private static int RowTop { get { return Dpi.Scale(112); } }
+        private static int RowH { get { return Dpi.Scale(42); } }
 
         private AeroCommandBar _cmd;
         private Panel _host;
         private AeroCard _card, _logCard;
         private AeroConsole _log;
-        private AeroButton _btnStart, _btnStop, _btnCopy, _btnReport;
-        private Label _lblIntro, _lblState, _lblReport;
+        private AeroButton _btnStart, _btnStop, _btnCopy, _btnReport, _btnSource, _btnQueue;
+        private AeroCheck _chkLocal;
+        private Label _lblIntro, _lblState, _lblReport, _lblSource;
         private List<RecoveryStep> _steps;
         private List<RecoveryFinding> _findings;
         private string _lastReport = "";
@@ -48,7 +49,6 @@ namespace MineManager
             _cmd = new AeroCommandBar();
             _cmd.Dock = DockStyle.Top;
             _cmd.SetTitle(L.T("Recovery"), L.T("System file scan & repair · one button"));
-            Controls.Add(_cmd);
 
             _btnReport = Ui.Outline(L.T("Report"), 82);
             _btnReport.Enabled = false;
@@ -59,21 +59,46 @@ namespace MineManager
             _btnCopy.Click += delegate { CopyLog(); };
             _cmd.AddButton(_btnCopy);
 
+            _btnQueue = Ui.Outline(L.T("Boot queue"), 104);
+            _btnQueue.Click += delegate { ShowPendingFiles(); };
+            _cmd.AddButton(_btnQueue);
+
             _host = new Panel();
             _host.Dock = DockStyle.Fill;
             _host.BackColor = Theme.Bg;
             Controls.Add(_host);
+            Controls.Add(_cmd);
 
             _card = new AeroCard();
             _card.Caption = L.T("Recovery steps");
             _card.CaptionHint = "DISM · SFC · CHKDSK";
             _host.Controls.Add(_card);
 
-            _lblIntro = Ui.Lbl(L.T("DISM repairs the Windows image; SFC repairs protected system files; CHKDSK scans the system drive. This can take 30–60 minutes."),
+            _lblIntro = Ui.Lbl(L.T("DISM repairs the Windows image; SFC repairs protected system files; CHKDSK scans the system drive. This can take 30–60 minutes. There is no automatic timeout: Stop cancels the current tool safely."),
                 Aero.Small, Theme.Dim);
             _lblIntro.AutoSize = false;
             _lblIntro.UseMnemonic = false;
             _card.Controls.Add(_lblIntro);
+
+            _chkLocal = new AeroCheck(L.T("Local source only (no Windows Update)"));
+            _chkLocal.Checked = RecoveryTools.LocalOnly;
+            _chkLocal.CheckStateChanged += delegate
+            {
+                RecoveryTools.LocalOnly = _chkLocal.Checked;
+                RefreshCommands();
+            };
+            _card.Controls.Add(_chkLocal);
+
+            _btnSource = Ui.Outline(L.T("Offline source..."), 112);
+            _btnSource.Click += delegate { ChooseSource(); };
+            _card.Controls.Add(_btnSource);
+
+            _lblSource = Ui.Lbl(SourceLabel(), Aero.Small, Theme.Dim);
+            _lblSource.AutoSize = false;
+            _lblSource.AutoEllipsis = true;
+            _lblSource.UseMnemonic = false;
+            _lblSource.TextAlign = ContentAlignment.MiddleLeft;
+            _card.Controls.Add(_lblSource);
 
             _rowIndex = new Label[_steps.Count];
             _rowTitle = new Label[_steps.Count];
@@ -183,7 +208,13 @@ namespace MineManager
             int statusX = cw - 14 - statusW;
             int textW = Math.Max(60, statusX - 40 - 8);
 
-            _lblIntro.SetBounds(14, 30, cw - 28, 40);
+            _lblIntro.SetBounds(14, 30, cw - 28, 36);
+            _chkLocal.SetBounds(14, 72, Math.Min(Dpi.Scale(300), cw - 28), Dpi.Scale(22));
+            int srcX = 14 + Math.Min(Dpi.Scale(300), cw - 28) + 8;
+            int btnW = Math.Min(Dpi.Scale(112), Math.Max(80, cw - srcX - 16));
+            _btnSource.SetBounds(srcX, 70, btnW, Aero.ButtonH);
+            _lblSource.SetBounds(srcX + btnW + 8, 70, Math.Max(0, cw - srcX - btnW - 22), Dpi.Scale(22));
+            _lblSource.Visible = cw >= 520;
             for (int i = 0; i < _steps.Count; i++)
             {
                 int y = RowTop + i * RowH;
@@ -209,6 +240,83 @@ namespace MineManager
             }
         }
 
+        private string SourceLabel()
+        {
+            if (string.IsNullOrEmpty(RecoveryTools.Source)) return L.T("No offline source selected");
+            return RecoveryTools.Source;
+        }
+
+        private void ChooseSource()
+        {
+            using (FolderBrowserDialog d = new FolderBrowserDialog())
+            {
+                d.Description = L.T("Select a mounted Windows ISO or a folder that contains install.wim/install.esd.");
+                d.ShowNewFolderButton = false;
+                if (d.ShowDialog(FindForm()) != DialogResult.OK) return;
+                string picked = d.SelectedPath;
+                if (string.IsNullOrEmpty(picked)) return;
+                // Point DISM at the image when the user picked the ISO/Windows root;
+                // a plain folder is also valid because DISM accepts a Windows folder.
+                string wim = System.IO.Path.Combine(picked, "sources", "install.wim");
+                string esd = System.IO.Path.Combine(picked, "sources", "install.esd");
+                if (System.IO.File.Exists(wim)) picked = wim;
+                else if (System.IO.File.Exists(esd)) picked = esd;
+                RecoveryTools.Source = picked;
+                _lblSource.Text = SourceLabel();
+                _lblSource.ForeColor = Theme.Text;
+                RefreshCommands();
+                AppendLine(L.F("Offline source: {0}", picked));
+            }
+        }
+
+        private void RefreshCommands()
+        {
+            _steps = RecoveryTools.Steps();
+            for (int i = 0; i < _steps.Count && i < _rowCommand.Length; i++)
+                _rowCommand[i].Text = _steps[i].Command;
+            LayoutPage();
+        }
+
+        private void ShowPendingFiles()
+        {
+            List<PendingFiles.Entry> list = PendingFiles.Read();
+            StringBuilder sb = new StringBuilder();
+            if (list.Count == 0)
+                sb.Append(L.T("The boot-time delete queue is empty."));
+            else
+            {
+                sb.Append(L.F("Windows will delete {0} item(s) before the next boot:", list.Count));
+                sb.Append("\n\n");
+                int show = Math.Min(18, list.Count);
+                for (int i = 0; i < show; i++)
+                {
+                    string line = list[i].Display;
+                    if (line.Length > 110) line = line.Substring(0, 109) + "…";
+                    sb.Append(line).Append("\n");
+                }
+                if (list.Count > show) sb.Append(L.F("… and {0} more", list.Count - show));
+            }
+            if (list.Count == 0)
+            {
+                AeroDialog.Info(FindForm(), L.T("Pending deletes"), sb.ToString(), "info");
+                return;
+            }
+            bool clear = AeroDialog.Confirm(FindForm(), L.T("Pending deletes"),
+                sb.ToString() + "\n\n" + L.T("Clear the whole queue? Files stay on disk; Windows will no longer delete them at boot."),
+                L.T("Clear queue"), L.T("Close"), "warn", true);
+            if (!clear) return;
+            if (PendingFiles.Clear())
+            {
+                AppendLine(L.T("The boot-time delete queue was cleared."));
+                Shell.Toast(L.T("Boot queue cleared."), Aero.Success);
+            }
+            else
+            {
+                AppendLine(L.T("The boot queue could not be cleared."));
+                Shell.Toast(L.T("The boot queue could not be cleared."), Aero.Warning);
+            }
+        }
+
         // --------------------------------------------------------------- running
 
         private void StartAll()
@@ -220,8 +328,14 @@ namespace MineManager
                     L.T("Administrator rights are required for these commands."), "warn");
                 return;
             }
+            string source = string.IsNullOrEmpty(RecoveryTools.Source)
+                ? L.T("No offline source is selected; /LimitAccess may fail with 0x800f081f on a damaged image.")
+                : L.F("Offline source: {0}", RecoveryTools.Source);
+            string mode = RecoveryTools.LocalOnly
+                ? L.T("Windows Update downloads are blocked (/LimitAccess).")
+                : L.T("DISM may download repair files from Windows Update.");
             if (!AeroDialog.Confirm(FindForm(), L.T("Start the recovery scan?"),
-                L.T("DISM, SFC and CHKDSK run one after another with administrator rights. Save your work and close other installers first. The app stays open; a restart may be needed at the end."),
+                L.T("DISM, SFC and CHKDSK run one after another with administrator rights. Save your work and close other installers first. The app stays open; a restart may be needed at the end. There is no automatic timeout; Stop cancels the current tool.") + "\n\n" + mode + "\n" + source,
                 L.T("Start"), L.T("Cancel"), "warn", false))
                 return;
             if (!ProcRunner.TryBeginJob())
@@ -230,9 +344,12 @@ namespace MineManager
                 return;
             }
 
+            RefreshCommands();
             _busy = true;
             _cancel = new CancelFlag();
             _reboot = false;
+            _btnSource.Enabled = false;
+            _chkLocal.Enabled = false;
             _findings = new List<RecoveryFinding>();
             _lastReport = "";
             _btnReport.Enabled = false;
@@ -337,6 +454,8 @@ namespace MineManager
             _btnStart.Enabled = true;
             _btnStop.Enabled = false;
             _btnReport.Enabled = true;
+            _btnSource.Enabled = true;
+            _chkLocal.Enabled = true;
             if (cancelled)
             {
                 for (int i = findings.Count; i < _steps.Count; i++)

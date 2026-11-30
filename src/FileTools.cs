@@ -33,6 +33,80 @@ namespace MineManager
             catch { return false; }
         }
 
+        /// <summary>
+        /// Resolves a bare executable name without letting CreateProcess search the
+        /// application folder (binary planting). System32/Sysnative and absolute PATH
+        /// entries are searched explicitly; a relative PATH entry is ignored.
+        /// </summary>
+        public static string Resolve(string exe)
+        {
+            if (string.IsNullOrEmpty(exe)) return "";
+            string appDir = "";
+            try { appDir = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory).TrimEnd('\\'); }
+            catch { }
+            try
+            {
+                if (Path.IsPathRooted(exe))
+                {
+                    string full = File.Exists(exe) ? Path.GetFullPath(exe) : "";
+                    // An elevated process must never execute a file an unprivileged
+                    // user can replace next to the portable EXE. This also covers
+                    // the portable folder being synced or extracted by another user.
+                    if (full.Length == 0 || Under(full, appDir)) return "";
+                    return full;
+                }
+                // "sub\tool.exe" is not a bare name: resolving it through PATH
+                // would silently execute a different file.
+                if (exe.IndexOf('\\') >= 0 || exe.IndexOf('/') >= 0) return "";
+                string name = Path.GetFileName(exe);
+                List<string> dirs = new List<string>();
+                dirs.Add(Sys);
+                try
+                {
+                    if (!Environment.Is64BitProcess && Environment.Is64BitOperatingSystem)
+                        dirs.Add(Path.Combine(Win, "Sysnative"));
+                }
+                catch { }
+                dirs.Add(Win);
+                dirs.Add(Path.Combine(LocalAppData, "Microsoft", "WindowsApps"));
+                string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+                string[] parts = path.Split(';');
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    string d = parts[i].Trim().Trim('"');
+                    if (d.Length == 0) continue;
+                    try
+                    {
+                        if (!Path.IsPathRooted(d)) continue;
+                        string fullDir = Path.GetFullPath(d);
+                        if (Under(fullDir, appDir)) continue;
+                        dirs.Add(fullDir);
+                    }
+                    catch { }
+                }
+                for (int i = 0; i < dirs.Count; i++)
+                {
+                    try
+                    {
+                        string p = Path.GetFullPath(Path.Combine(dirs[i], name));
+                        if (!Under(p, appDir) && File.Exists(p)) return p;
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return "";
+        }
+
+        private static bool Under(string path, string root)
+        {
+            if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(root)) return false;
+            string p = path.TrimEnd('\\');
+            string r = root.TrimEnd('\\');
+            if (p.Equals(r, StringComparison.OrdinalIgnoreCase)) return true;
+            return p.StartsWith(r + "\\", StringComparison.OrdinalIgnoreCase);
+        }
+
         public static bool LooksLikeSystemPath(string path)
         {
             try
@@ -169,10 +243,22 @@ namespace MineManager
                             freed += len;
                             deleted++;
                         }
-                        catch
+                        catch (Exception ex)
                         {
                             errors++;
-                            try { Native.MoveFileEx(f, null, Native.MOVEFILE_DELAY_UNTIL_REBOOT); } catch { }
+                            // Only a sharing/lock violation is a candidate for deletion at
+                            // boot. Access denied or a read-only volume is not; queueing
+                            // those would hide the failure and grow the boot queue forever.
+                            int code = ex.HResult & 0xFFFF;
+                            if (ex is IOException && (code == 32 || code == 33))
+                            {
+                                if (!PendingFiles.Queue(f))
+                                    AppLog.Warn("Could not queue locked file for deletion at boot: " + f);
+                            }
+                            else
+                            {
+                                AppLog.Warn("Could not delete " + f + " (" + ex.GetType().Name + ", " + code + ")");
+                            }
                         }
                     }
                 }

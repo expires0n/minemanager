@@ -8,9 +8,18 @@ namespace MineManager
     internal static class Program
     {
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
+            Dpi.ResetFromSystem();
             AppSettings.Load();
+            AppLog.Init();
+            if (args != null && args.Length > 0)
+            {
+                Environment.ExitCode = Cli.Run(args);
+                return;
+            }
+            if (SecurityContext.OverTheShoulder)
+                AppLog.Warn(SecurityContext.Explanation);
             Aero.SetDark(AppSettings.Dark);
             // Only opt into the global dark app mode when the app starts dark.
             // Forcing it in light mode makes native text boxes draw light text.
@@ -37,6 +46,11 @@ namespace MineManager
                     return;
                 }
 
+                Application.ApplicationExit += delegate
+                {
+                    AppLog.Info("Application exit");
+                    ProcRunner.Shutdown();
+                };
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e)
                 {
@@ -63,6 +77,9 @@ namespace MineManager
         private static void ShowError(Exception ex)
         {
             if (ex == null) return;
+            AppLog.Exception("Unhandled exception", ex);
+            try { ProcRunner.Shutdown(); }
+            catch { }
             try
             {
                 // Crash path: system dialog is intentional, it must render even if

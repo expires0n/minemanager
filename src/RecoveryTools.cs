@@ -27,6 +27,11 @@ namespace MineManager
 
     internal static class RecoveryTools
     {
+        /// <summary>Optional Windows installation folder or install.wim/esd passed to DISM /Source.</summary>
+        public static string Source = "";
+        /// <summary>When true, RestoreHealth uses /LimitAccess and never downloads from Windows Update.</summary>
+        public static bool LocalOnly = true;
+
         /// <summary>
         /// The order matches the documented repair flow: check the image, scan it,
         /// repair it, let SFC repair protected files, then scan the system drive.
@@ -42,38 +47,48 @@ namespace MineManager
                 Name = "Check the image for corruption",
                 Exe = Path.Combine(sys, "dism.exe"),
                 Args = "/Online /Cleanup-Image /CheckHealth",
-                TimeoutSec = 900
+                TimeoutSec = -1
             });
             list.Add(new RecoveryStep
             {
                 Name = "Scan the image for damage",
                 Exe = Path.Combine(sys, "dism.exe"),
                 Args = "/Online /Cleanup-Image /ScanHealth",
-                TimeoutSec = 3600
+                TimeoutSec = -1
             });
             list.Add(new RecoveryStep
             {
                 Name = "Repair the Windows image",
                 Exe = Path.Combine(sys, "dism.exe"),
-                Args = "/Online /Cleanup-Image /RestoreHealth",
-                TimeoutSec = 3600
+                Args = "/Online /Cleanup-Image /RestoreHealth" + RestoreArgs(),
+                TimeoutSec = -1
             });
             list.Add(new RecoveryStep
             {
                 Name = "Repair protected system files",
                 Exe = Path.Combine(sys, "sfc.exe"),
                 Args = "/scannow",
-                TimeoutSec = 3600
+                TimeoutSec = -1
             });
             list.Add(new RecoveryStep
             {
                 Name = "Scan the system drive",
                 Exe = Path.Combine(sys, "chkdsk.exe"),
                 Args = drive + " /scan",
-                TimeoutSec = 3600,
+                TimeoutSec = -1,
                 DiskScan = true
             });
             return list;
+        }
+
+        /// <summary>DISM /Source and /LimitAccess; no WU download unless the user opts in.</summary>
+        private static string RestoreArgs()
+        {
+            string args = "";
+            if (!string.IsNullOrEmpty(Source))
+                args += " /Source:\"" + Source + "\"";
+            if (LocalOnly) args += " /LimitAccess";
+            return args;
         }
 
         /// <summary>
@@ -88,7 +103,10 @@ namespace MineManager
             {
                 if (name == "sfc") return new UnicodeEncoding(false, false, false);
                 if (name == "dism" || name == "chkdsk")
-                    return Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage);
+                    // The manifest sets activeCodePage=UTF-8, so GetConsoleOutputCP()
+                    // reports 65001 while DISM/CHKDSK still write their redirected
+                    // output in the OEM code page (437/857/...). Use GetOEMCP().
+                    return Encoding.GetEncoding((int)Native.GetOEMCP());
             }
             catch { }
             return Encoding.UTF8;

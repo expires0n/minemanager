@@ -9,6 +9,8 @@ namespace MineManager
         public string Name;
         public string Note;
         public bool DefaultChecked = true;
+        /// <summary>1 = safe, 2 = standard, 3 = deep (may remove diagnostic or setup data).</summary>
+        public int Profile = 2;
         public bool IsRecycleBin;
         public List<string> Folders = new List<string>();
         public List<string[]> Patterns = new List<string[]>();
@@ -132,6 +134,18 @@ namespace MineManager
             t13.Folder(Path.Combine(local, "Downloaded Installations"));
             t13.Folder(Path.Combine(windir, "Installer\\$PatchCache$\\"));
             list.Add(t13);
+
+            t1.Profile = 1;
+            t2.Profile = 1;
+            t6.Profile = 1;
+            t7.Profile = 1;
+            t8.Profile = 1;
+            t9.Profile = 1;
+            t11.Profile = 1;
+            t12.Profile = 1;
+            t4.Profile = 3;
+            t5.Profile = 3;
+            t13.Profile = 3;
 
             return list;
         }

@@ -48,7 +48,7 @@ namespace MineManager
             return sb.ToString();
         }
 
-        private static bool SensitiveLabel(string label)
+        internal static bool SensitiveLabel(string label)
         {
             string[] keys = new string[]
             {

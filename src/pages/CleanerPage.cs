@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
@@ -9,7 +10,7 @@ namespace MineManager
     internal class CleanerPage : UserControl
     {
         private AeroGridView _grid;
-        private AeroButton _btnScan, _btnClean;
+        private AeroButton _btnScan, _btnClean, _btnProfiles, _btnAnalyze;
         private AeroCommandBar _bar;
         private Label _lblTotal, _lblStatus;
         private List<CleanTarget> _targets = new List<CleanTarget>();
@@ -35,6 +36,14 @@ namespace MineManager
             _btnScan = Ui.Outline(L.T("Scan"), 66);
             _btnScan.Click += delegate { ScanAll(); };
             _bar.AddButton(_btnScan);
+
+            _btnProfiles = Ui.Outline(L.T("Profiles"), 78);
+            _btnProfiles.Click += delegate { ShowProfiles(); };
+            _bar.AddButton(_btnProfiles);
+
+            _btnAnalyze = Ui.Outline(L.T("Analyze disk"), 100);
+            _btnAnalyze.Click += delegate { AnalyzeDisk(); };
+            _bar.AddButton(_btnAnalyze);
 
             // ------------------------------------------------------------- body
             Panel body = new Panel();
@@ -153,6 +162,8 @@ namespace MineManager
             _busy = busy;
             _btnScan.Enabled = !busy;
             _btnClean.Enabled = !busy;
+            _btnProfiles.Enabled = !busy;
+            _btnAnalyze.Enabled = !busy;
             if (status != null) _lblStatus.Text = status;
             LayoutFoot();
             if (!busy)
@@ -160,6 +171,43 @@ namespace MineManager
                 Shell.ClearProgress();
                 _bar.Invalidate();
             }
+        }
+
+        private void AnalyzeDisk()
+        {
+            if (_busy) return;
+            string root = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+            using (DiskAnalyzeForm d = new DiskAnalyzeForm(root))
+                d.ShowDialog(FindForm());
+        }
+
+        private void ShowProfiles()
+        {
+            ContextMenuStrip m = new ContextMenuStrip();
+            m.ShowImageMargin = false;
+            m.Items.Add(L.T("Safe — temp, browser caches, recycle bin"), null,
+                delegate { ApplyProfile(1, L.T("Safe profile selected")); });
+            m.Items.Add(L.T("Standard — adds Windows Update cache and logs"), null,
+                delegate { ApplyProfile(2, L.T("Standard profile selected")); });
+            m.Items.Add(L.T("Deep — adds Prefetch, Delivery Optimization, setup leftovers"), null,
+                delegate { ApplyProfile(3, L.T("Deep profile selected")); });
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(L.T("Uncheck all"), null, delegate { ApplyProfile(0, L.T("Nothing selected")); });
+            m.Closed += delegate { m.Dispose(); };
+            m.Show(_btnProfiles, new Point(0, _btnProfiles.Height));
+        }
+
+        private void ApplyProfile(int level, string status)
+        {
+            for (int i = 0; i < _targets.Count && i < _grid.Rows.Count; i++)
+            {
+                bool on = level >= 3 || (level == 2 && _targets[i].Profile <= 2) ||
+                    (level == 1 && _targets[i].Profile <= 1);
+                _grid.Rows[i].Cells[0].Value = on;
+            }
+            UpdateTotals();
+            _lblStatus.Text = status;
+            LayoutFoot();
         }
 
         private void ScanAll()

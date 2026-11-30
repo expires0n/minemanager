@@ -19,7 +19,7 @@ namespace MineManager
         private const int LogOpenH = 110;
         private const int LogClosedH = 28;
         private const int StackBreak = 720;      // two columns above, one below
-        private const int PreviewLines = 12;
+        private const int PreviewLines = 30;
 
         // ------------------------------------------------------------ row model
 
@@ -224,6 +224,7 @@ namespace MineManager
         private ScrollList _listEss, _listAdv, _listPrefs;
         private AeroCheck _chkGuard;
         private AeroConsole _log;
+        private AeroSearchBox _search;
         private ToolTip _tip;
 
         private readonly List<Tweak> _ess = new List<Tweak>();
@@ -357,18 +358,31 @@ namespace MineManager
             _grid.Padding = new Padding(0);
             _grid.BackColor = Theme.Bg;
             _grid.ColumnCount = 1;
-            _grid.RowCount = 2;
+            _grid.RowCount = 3;
             _grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            _grid.RowStyles.Add(new RowStyle(SizeType.Absolute, Dpi.Scale(30)));
             _grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             _grid.RowStyles.Add(new RowStyle(SizeType.Absolute, LogOpenH));
             body.Controls.Add(_grid);
+
+            Panel searchPad = new Panel();
+            searchPad.Dock = DockStyle.Fill;
+            searchPad.BackColor = Theme.Bg;
+            searchPad.Padding = new Padding(0, 0, 0, 6);
+            _search = new AeroSearchBox(L.T("Search tweaks and preferences..."));
+            _search.Dock = DockStyle.Left;
+            _search.Width = Dpi.Scale(300);
+            _search.Box.TextChanged += delegate { ApplyFilter(); };
+            _search.Box.AccessibleName = L.T("Search tweaks and preferences...");
+            searchPad.Controls.Add(_search);
+            _grid.Controls.Add(searchPad, 0, 0);
 
             _scroller = new ScrollList();
             _scroller.Dock = DockStyle.Fill;
             _scroller.Margin = new Padding(0, 0, 0, 8);
             _scroller.Host.BackColor = Theme.Bg;
             _scroller.Resize += delegate { LayoutColumns(); };
-            _grid.Controls.Add(_scroller, 0, 0);
+            _grid.Controls.Add(_scroller, 0, 1);
 
             _outer = new TableLayoutPanel();
             _outer.Margin = new Padding(0);
@@ -389,7 +403,7 @@ namespace MineManager
             HookWheel(_scroller, _rightCol);
 
             BuildLogCard();
-            _grid.Controls.Add(_cardLog, 0, 1);
+            _grid.Controls.Add(_cardLog, 0, 2);
         }
 
         private static TableLayoutPanel NewColumn()
@@ -632,6 +646,55 @@ namespace MineManager
 
         // =============================================================== layout
 
+        // ============================================================== filter
+
+        private void ApplyFilter()
+        {
+            string q = _search == null ? "" : _search.Box.Text.Trim();
+            for (int i = 0; i < _essRows.Count; i++) SetRowVisible(_essRows[i], Matches(_essRows[i].T, q));
+            for (int i = 0; i < _advRows.Count; i++) SetRowVisible(_advRows[i], Matches(_advRows[i].T, q));
+            for (int i = 0; i < _prefRows.Count; i++)
+            {
+                ToggleRow row = _prefRows[i];
+                bool vis = Matches(row.T, q);
+                row.Tog.Visible = vis;
+                row.Info.Visible = vis;
+            }
+            for (int i = 0; i < _perfButtons.Count; i++)
+                _perfButtons[i].Visible = Matches(_perf[i], q);
+            LayoutColumns();
+            LayoutLists();
+        }
+
+        private static bool Matches(Tweak t, string q)
+        {
+            if (t == null) return false;
+            if (q.Length == 0) return true;
+            string hay = L.T(t.Title) + "\n" + L.T(t.Desc) + "\n" + L.T(t.Note) + "\n" + t.Id;
+            return hay.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static void SetRowVisible(CheckRow row, bool visible)
+        {
+            row.Chk.Visible = visible;
+            row.Badge.Visible = visible;
+            row.Info.Visible = visible;
+        }
+
+        private static int VisibleRows(List<CheckRow> rows)
+        {
+            int n = 0;
+            for (int i = 0; i < rows.Count; i++) if (rows[i].Chk.Visible) n++;
+            return n;
+        }
+
+        private static int VisibleRows(List<ToggleRow> rows)
+        {
+            int n = 0;
+            for (int i = 0; i < rows.Count; i++) if (rows[i].Tog.Visible) n++;
+            return n;
+        }
+
         private void LayoutColumns()
         {
             if (_laying || _outer == null || _scroller == null || _leftCol == null) return;
@@ -656,9 +719,9 @@ namespace MineManager
                 {
                     // single column: every card takes its full content height and the
                     // page itself scrolls, so nothing can be unreachable at 320 px.
-                    int essH = CardContentHeight(_essRows.Count, 0);
-                    int advH = CardContentHeight(_advRows.Count, Aero.RowH + 2);
-                    int prefsH = CardContentHeight(_prefRows.Count, 0);
+                    int essH = CardContentHeight(VisibleRows(_essRows), 0);
+                    int advH = CardContentHeight(VisibleRows(_advRows), Aero.RowH + 2);
+                    int prefsH = CardContentHeight(VisibleRows(_prefRows), 0);
                     int leftH = essH + 8 + advH;
                     int rightH = prefsH + 8 + perfH;
                     _outer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -739,10 +802,11 @@ namespace MineManager
             int w = list.RowWidth;
             int badgeW = w < 250 ? 0 : Math.Min(w / 3, _badgeW);
             int right = w - 2;
+            int y = 0;
             for (int i = 0; i < rows.Count; i++)
             {
                 CheckRow r = rows[i];
-                int y = i * Aero.RowH;
+                if (!r.Chk.Visible) continue;
                 int infoW = 16;
                 int avail = right - (infoW + 6) - (badgeW > 0 ? badgeW + 8 : 0);
                 if (avail < 60) avail = Math.Max(40, right - infoW - 6);
@@ -757,8 +821,9 @@ namespace MineManager
                     r.Badge.Visible = false;
                 }
                 r.Info.SetBounds(right - infoW, y + (Aero.RowH - 16) / 2, infoW, 16);
+                y += Aero.RowH;
             }
-            list.SetContent(rows.Count * Aero.RowH + 4);
+            list.SetContent(y + 4);
         }
 
         private void LayoutToggles(List<ToggleRow> rows, ScrollList list)
@@ -768,14 +833,16 @@ namespace MineManager
             int right = w - 2;
             int infoW = 16;
             int avail = Math.Max(60, right - infoW - 8);
+            int y = 0;
             for (int i = 0; i < rows.Count; i++)
             {
                 ToggleRow r = rows[i];
-                int y = i * Aero.RowH;
+                if (!r.Tog.Visible) continue;
                 r.Tog.SetBounds(2, y, avail, Aero.RowH);
                 r.Info.SetBounds(right - infoW, y + (Aero.RowH - 16) / 2, infoW, 16);
+                y += Aero.RowH;
             }
-            list.SetContent(rows.Count * Aero.RowH + 4);
+            list.SetContent(y + 4);
         }
 
         private void LayoutPerf()
@@ -785,6 +852,7 @@ namespace MineManager
             int y = 30;
             for (int i = 0; i < _perfButtons.Count; i++)
             {
+                if (!_perfButtons[i].Visible) continue;
                 _perfButtons[i].SetBounds(10, y, w, Aero.ButtonH);
                 y += Aero.ButtonH + 6;
             }
@@ -982,7 +1050,12 @@ namespace MineManager
             if (t == null) return;
             string msg = L.T(t.Desc);
             if (t.Note != null && t.Note.Length > 0) msg += "\n\n" + L.T(t.Note);
-            AeroDialog.Info(FindForm(), L.T(t.Title), msg, "info");
+            if (t.Danger)
+                msg += "\n\n" + L.T("DANGER: this tweak can break Windows or remove a feature. A System Restore point is created before a dangerous batch when that option is enabled in Settings.");
+            if (t.Irreversible)
+                msg += "\n\n" + L.T("NO UNDO: MineManager cannot restore this automatically. The change is listed as irreversible in the plan.");
+            if (t.Irreversible) msg += "\nID: " + t.Id;
+            AeroDialog.Info(FindForm(), L.T(t.Title), msg, t.Danger ? "danger" : "info");
         }
 
         private void RunSelected(bool undo)
@@ -1093,7 +1166,7 @@ namespace MineManager
             for (int i = 0; i < items.Count; i++)
             {
                 if (items[i].RequiresAdmin) needAdmin = true;
-                if (items[i].Danger) danger = true;
+                if (items[i].Danger || items[i].Irreversible) danger = true;
             }
             if (needAdmin && !_elevated)
             {
@@ -1104,9 +1177,31 @@ namespace MineManager
 
             string message = BuildPreview(items, undo);
             string icon = danger ? "danger" : "warn";
+
+            // The full plan goes to the persistent log, not just the 30 lines in the
+            // dialog: script bodies and every registry write stay auditable.
+            AppLog.Info("PLAN " + (undo ? "undo" : "apply") + " · " + title + " · " + items.Count + " item(s)");
+            for (int i = 0; i < items.Count; i++)
+            {
+                try
+                {
+                    List<string> full = TweakEngine.Preview(items[i], undo);
+                    for (int j = 0; j < full.Count; j++) AppLog.Info("  " + full[j]);
+                }
+                catch (Exception ex) { AppLog.Exception("Preview logging failed for " + items[i].Id, ex); }
+            }
+
             bool go = AeroDialog.Confirm(FindForm(), title, message,
                 undo ? L.T("Undo") : L.T("Run"), L.T("Cancel"), icon, danger);
             if (!go) return;
+
+            if (danger && !undo)
+            {
+                if (!AeroDialog.Confirm(FindForm(), L.T("Confirm dangerous changes"),
+                    L.T("This batch contains a change that can break Windows or cannot be undone. A System Restore point is attempted first, but it is not a guarantee. Continue only if you understand the risk."),
+                    L.T("I understand, continue"), L.T("Cancel"), "danger", true))
+                    return;
+            }
 
             StartBatch(items, undo);
         }

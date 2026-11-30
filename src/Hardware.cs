@@ -158,6 +158,10 @@ namespace MineManager
             if (progress != null) progress(L.T("Operating system information is being read..."));
             list.Add(OsSection());
 
+            if (progress != null) progress(L.T("Driver information is being read..."));
+            SpecSection drv = DriverSection();
+            if (drv.Rows.Count > 0) list.Add(drv);
+
             if (progress != null) progress(L.T("Network and other devices are being read..."));
             SpecSection net = NetSection();
             if (net.Rows.Count > 0) list.Add(net);
@@ -166,6 +170,35 @@ namespace MineManager
             if (misc.Rows.Count > 0) list.Add(misc);
 
             return list;
+        }
+
+        private static SpecSection DriverSection()
+        {
+            SpecSection s = new SpecSection(L.T("Signed drivers"));
+            List<ManagementObject> list = Query("SELECT DeviceName, DriverVersion, DriverDate, Manufacturer, InfName, IsSigned " +
+                "FROM Win32_PnPSignedDriver WHERE DeviceName IS NOT NULL");
+            list.Sort(delegate(ManagementObject a, ManagementObject b)
+            {
+                return string.Compare(P(a, "DeviceName"), P(b, "DeviceName"), StringComparison.CurrentCultureIgnoreCase);
+            });
+            int shown = 0;
+            for (int i = 0; i < list.Count && shown < 60; i++)
+            {
+                ManagementObject o = list[i];
+                string name = P(o, "DeviceName");
+                if (name.Length == 0) continue;
+                string version = P(o, "DriverVersion");
+                string date = DateOf(P(o, "DriverDate"));
+                string maker = P(o, "Manufacturer");
+                bool signed = string.Equals(P(o, "IsSigned"), "True", StringComparison.OrdinalIgnoreCase);
+                string value = (signed ? "" : L.T("UNSIGNED") + " · ") + version;
+                if (date.Length > 0) value += " · " + date;
+                if (maker.Length > 0) value += " · " + maker;
+                s.Add(name, value);
+                shown++;
+            }
+            if (shown == 0) s.Add(L.T("Drivers"), L.T("No signed driver information was returned."));
+            return s;
         }
 
         private static SpecSection CpuSection()

@@ -231,13 +231,14 @@ namespace MineManager
         private Panel _host;
         private AeroStatusBar _status;
         private UserControl[] _pages;
-        private const int PageCount = 9;
-        private const int PageSettings = 8;
+        private const int PageCount = 10;
+        private const int PageSettings = 9;
         private CleanerPage _cleaner;
         private MemoryPage _memory;
         private UninstallerPage _uninstaller;
         private TweaksPage _tweaks;
         private ConfigPage _config;
+        private StartupPage _startup;
         private HardwarePage _hardware;
         private DiagnosticsPage _diagnostics;
         private RecoveryPage _recovery;
@@ -251,9 +252,11 @@ namespace MineManager
             BackColor = Theme.Bg;
             ForeColor = Theme.Text;
             Font = Aero.Body;
+            AutoScaleMode = AutoScaleMode.None;   // metrics are scaled by Dpi.Scale ourselves
+            AutoScaleDimensions = new SizeF(96f, 96f);
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(1100, 720);
-            MinimumSize = new Size(320, 560);
+            ClientSize = new Size(Dpi.Scale(1100), Dpi.Scale(720));
+            MinimumSize = new Size(Dpi.Scale(320), Dpi.Scale(560));
             FormBorderStyle = FormBorderStyle.None;
             DoubleBuffered = true;
             KeyPreview = true;
@@ -275,9 +278,16 @@ namespace MineManager
             Tick();
 
             Resize += delegate { UpdateChrome(); };
-            Shown += delegate { UpdateChrome(); UpdateShape(); };
+            Shown += delegate
+            {
+                UpdateChrome();
+                UpdateShape();
+                if (SecurityContext.OverTheShoulder)
+                    Shell.Toast(SecurityContext.Explanation, Aero.Warning);
+            };
             FormClosing += delegate(object s, FormClosingEventArgs e)
             {
+                AppLog.Info("Window closing (reason=" + e.CloseReason + ")");
                 // A long job (uninstall queue, tweak batch, DISM) must not be orphaned by
                 // closing the window without a word. If the user closes anyway, the tools the
                 // job started are stopped with it — chkdsk, sfc or DISM left running invisibly
@@ -289,6 +299,30 @@ namespace MineManager
                 if (close) ProcRunner.Shutdown();
                 e.Cancel = !close;
             };
+        }
+
+        /// <summary>
+        /// The process is PerMonitorV2 from the manifest. AutoScaleMode is None because
+        /// the custom Aero metrics are already multiplied by Dpi.Factor; this override
+        /// applies the relative change once and lets each page's layout run again.
+        /// </summary>
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);
+            float old = (float)e.DeviceDpiOld;
+            float now = (float)e.DeviceDpiNew;
+            if (old <= 0f || now <= 0f || Math.Abs(old - now) < 1f) return;
+            float ratio = now / old;
+            Dpi.Set(now, now);
+            try
+            {
+                Scale(new SizeF(ratio, ratio));
+                ClientSize = new Size((int)Math.Round(ClientSize.Width * ratio),
+                    (int)Math.Round(ClientSize.Height * ratio));
+                PerformLayout();
+                Invalidate(true);
+            }
+            catch (Exception ex) { AppLog.Exception("Applying a DPI change failed", ex); }
         }
 
         private void BuildUi(int selected)
@@ -329,6 +363,7 @@ namespace MineManager
             _nav.AddItem(L.T("Uninstaller"), "box");
             _nav.AddItem(L.T("Tweaks"), "gear");
             _nav.AddItem(L.T("Config"), "shield");
+            _nav.AddItem(L.T("Startup"), "power");
             _nav.AddItem(L.T("Hardware"), "chip");
             _nav.AddItem(L.T("Diagnostics"), "info");
             _nav.AddHeader(L.T("RECOVERY"));
@@ -355,11 +390,12 @@ namespace MineManager
             _uninstaller = new UninstallerPage();
             _tweaks = new TweaksPage();
             _config = new ConfigPage();
+            _startup = new StartupPage();
             _hardware = new HardwarePage();
             _diagnostics = new DiagnosticsPage();
             _recovery = new RecoveryPage();
             _settings = new SettingsPage();
-            _pages = new UserControl[] { _cleaner, _memory, _uninstaller, _tweaks, _config, _hardware, _diagnostics, _recovery, _settings };
+            _pages = new UserControl[] { _cleaner, _memory, _uninstaller, _tweaks, _config, _startup, _hardware, _diagnostics, _recovery, _settings };
             for (int i = 0; i < _pages.Length; i++)
             {
                 _pages[i].Dock = DockStyle.Fill;
@@ -405,9 +441,10 @@ namespace MineManager
             if (index == 1) _memory.OnShown();
             if (index == 3) _tweaks.OnShown();
             if (index == 4) _config.OnShown();
-            if (index == 5) _hardware.OnShown();
-            if (index == 6) _diagnostics.OnShown();
-            if (index == 7) _recovery.OnShown();
+            if (index == 5) _startup.OnShown();
+            if (index == 6) _hardware.OnShown();
+            if (index == 7) _diagnostics.OnShown();
+            if (index == 8) _recovery.OnShown();
         }
 
         private void Tick()

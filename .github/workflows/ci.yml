@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Windows build + smoke tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Build the portable EXE
+        shell: cmd
+        run: build.bat < nul
+
+      - name: Build test executables
+        shell: pwsh
+        run: ./tools/build-tests.ps1
+
+      - name: Recovery report parser tests
+        shell: pwsh
+        run: ./dist/tests/RecoveryReportTest.exe
+
+      - name: Executable-path and PowerShell failure tests
+        shell: pwsh
+        run: ./dist/tests/PathSafetyTest.exe
+
+      - name: Startup enable/disable round-trip
+        shell: pwsh
+        run: ./dist/tests/StartupTest.exe
+
+      - name: Disk analyzer aggregation and cancellation
+        shell: pwsh
+        run: ./dist/tests/DiskAnalyzerTest.exe
+
+      - name: Service inventory and protected-service guard
+        shell: pwsh
+        run: ./dist/tests/ServicesTest.exe
+
+      - name: External Turkish translation override
+        shell: pwsh
+        run: ./dist/tests/LangOverrideTest.exe
+
+      - name: Off-screen UI smoke test (200 renders)
+        shell: pwsh
+        run: ./dist/tests/Smoke.exe ./dist/shots
+
+      - name: Upload UI screenshots
+        if: always()
+        uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
+        with:
+          name: ui-shots
+          path: dist/shots
+          if-no-files-found: ignore
+          retention-days: 14

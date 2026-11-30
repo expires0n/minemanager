@@ -4,12 +4,16 @@
 #
 #   powershell -ExecutionPolicy Bypass -File packaging\make-portable.ps1
 #   powershell -ExecutionPolicy Bypass -File packaging\make-portable.ps1 -Version v0.9.2-beta
+#   powershell -ExecutionPolicy Bypass -File packaging\make-portable.ps1 -Version v0.9.3 -SkipBuild
 #
-# The zip contains: MineManager.exe, README.md, LICENSE, NOTICE, PORTABLE-README.txt
+# -SkipBuild packages an existing (optionally signed) dist\MineManager.exe.
+# The zip contains: MineManager.exe, MineManager.exe.config, README.md, LICENSE,
+# NOTICE, PORTABLE-README.txt
 
 param(
     [string]$Version = "dev",
-    [string]$OutDir = "dist"
+    [string]$OutDir = "dist",
+    [switch]$SkipBuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,20 +28,26 @@ if (-not (Test-Path $csc)) { throw "The .NET Framework compiler (csc.exe) was no
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /debug- `
-    /win32icon:assets\app.ico `
-    /resource:assets\logo64.png,MineManager.Resources.logo.png `
-    /win32manifest:src\app.manifest `
-    /out:"$OutDir\MineManager.exe" `
-    /r:System.dll /r:System.Core.dll /r:System.Drawing.dll `
-    /r:System.Windows.Forms.dll /r:System.Management.dll `
-    /recurse:src\*.cs
-if ($LASTEXITCODE -ne 0) { throw "Compilation failed with exit code $LASTEXITCODE" }
+if (-not $SkipBuild) {
+    & $csc /nologo /target:winexe /platform:anycpu /optimize+ /codepage:65001 /debug- `
+        /win32icon:assets\app.ico `
+        /resource:assets\logo64.png,MineManager.Resources.logo.png `
+        /win32manifest:src\app.manifest `
+        /out:"$OutDir\MineManager.exe" `
+        /r:System.dll /r:System.Core.dll /r:System.Drawing.dll `
+        /r:System.Windows.Forms.dll /r:System.Management.dll `
+        /recurse:src\*.cs
+    if ($LASTEXITCODE -ne 0) { throw "Compilation failed with exit code $LASTEXITCODE" }
+    Copy-Item src\app.config "$OutDir\MineManager.exe.config" -Force
+}
+if (-not (Test-Path "$OutDir\MineManager.exe")) { throw "$OutDir\MineManager.exe was not built." }
+if (-not (Test-Path "$OutDir\MineManager.exe.config")) { throw "$OutDir\MineManager.exe.config is missing." }
 
 $stage = "MineManager-$Version-portable"
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item "$OutDir\MineManager.exe" $stage\
+Copy-Item "$OutDir\MineManager.exe.config" $stage\
 Copy-Item README.md, LICENSE, NOTICE, packaging\PORTABLE-README.txt $stage\
 
 $zip = "$stage.zip"

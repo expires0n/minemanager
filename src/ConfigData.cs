@@ -323,6 +323,25 @@ namespace MineManager
                 "port 22 is added.";
             list.Add(rem);
 
+            rem = Item("WPFWinUtilSSHServerRemove", "remote", "OpenSSH Server - Disable and Remove",
+                "Stops and disables sshd, deletes MineManager's firewall rule and removes the " +
+                "OpenSSH Server capability. Existing users and host keys are left in place.",
+                DocRoot + "remote-access/sshserver");
+            rem.Handler = "ssh-remove";
+            rem.Danger = true;
+            rem.TimeoutSec = "900";
+            rem.ConfirmText = "Remote SSH access will stop. Any session that is open now is " +
+                "disconnected when the service stops.";
+            list.Add(rem);
+
+            rem = Item("WPFWinUtilUpdateCleanup", "remote", "Windows Update - Remove Cache Backups",
+                "Deletes SoftwareDistribution.* and catroot2.* backups older than seven days. " +
+                "The live folders are not touched. Use this if a previous reset filled the disk.",
+                DocRoot + "features/fixes");
+            rem.Handler = "wu-cleanup";
+            rem.TimeoutSec = "900";
+            list.Add(rem);
+
             return list;
         }
 

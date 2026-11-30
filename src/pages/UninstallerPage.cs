@@ -15,7 +15,7 @@ namespace MineManager
         private AeroCheck _chkSystem, _chkQuiet;
         private AeroButton _btnRefresh, _btnRemove, _btnRemoveSel, _btnRemoveScan, _btnForce, _btnStop,
             _btnDeleteLo, _btnSelectAll, _btnSelectNone, _btnScanLo, _btnDetails, _btnExport,
-            _btnBackups;
+            _btnBackups, _btnStore;
         private Label _lblCount, _lblLoHint;
         private AeroCard _loCard;
         private AeroCommandBar _cmd;
@@ -79,6 +79,10 @@ namespace MineManager
             _btnRefresh = Ui.Outline(L.T("Refresh"), 70);
             _btnRefresh.Click += delegate { RefreshPrograms(); };
             _cmd.AddButton(_btnRefresh);
+
+            _btnStore = Ui.Outline(L.T("Store apps"), 92);
+            _btnStore.Click += delegate { ShowStoreApps(); };
+            _cmd.AddButton(_btnStore);
 
             Panel body = new Panel();
             body.Dock = DockStyle.Fill;
@@ -439,6 +443,12 @@ namespace MineManager
             _btnExport.Enabled = _all.Count > 0 && !_busy;
             _btnStop.Enabled = _queue != null && !_queue.Cancelled;
             _btnDeleteLo.Enabled = !_busy && CountCheckedLeftovers() > 0;
+        }
+
+        private void ShowStoreApps()
+        {
+            using (StoreAppsForm d = new StoreAppsForm())
+                d.ShowDialog(FindForm());
         }
 
         private void StopQueue()

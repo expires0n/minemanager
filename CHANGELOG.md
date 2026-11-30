@@ -8,6 +8,55 @@ pre-release suffix (`-beta`, `-rc`) is published as a GitHub pre-release.
 > **MineManager is in public beta.** Every release is usable, but pages, catalogues and
 > translations are still growing. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
+## [0.9.3] — 2026-11-30
+
+Third beta. A safety, correctness and platform pass over the whole app, plus a
+read-only driver inventory and external translation overrides.
+
+### Added
+
+- **Persistent log** at `%LOCALAPPDATA%\MineManager\logs\MineManager.log` (4 MB rotation)
+  for every run, tweak, restore and crash. The Settings page opens the folder.
+- **Over-the-shoulder warning** when another interactive user is signed in, logged at startup.
+- **Automatic restore point** before a batch that contains a Danger tweak (Settings can turn it off).
+- **Boot delete queue** viewer on Recovery: shows pending file renames and can clear the queue.
+- **Offline DISM source** picker (`sources\install.wim`/`.esd`) and a **Local source only** option;
+  `RestoreHealth` receives `/Source` and `/LimitAccess` instead of silently reaching Windows Update.
+- **Settings export/import** as a small INI file, validated key by key.
+- **External translation overrides**: `lang\tr.ini` beside the EXE or under
+  `%LOCALAPPDATA%\MineManager\lang\tr.ini`; no rebuild needed to correct a string.
+- **Signed-driver inventory** in the Hardware report (60 devices, unsigned drivers marked).
+- **Startup manager** — HKCU/HKLM Run, WoW64 Run, user/common Startup folders, reversible `StartupApproved` enable/disable.
+- **Service manager** on the Startup page — searchable service inventory, start/stop, startup-type changes,
+  protected-service guard and a startup-type undo record.
+- **Disk space analyzer** — cancellable folder/file scan from any drive with the largest folders and files.
+- **Cleanup profiles** — Safe, Standard and Deep presets with per-target profile metadata.
+- **Store app removal** — per-user Appx/MSIX inventory with package details and guarded removal.
+- **Command line mode** — `--help`, `--version`, `--list-tweaks`, `--list-clean`, `--list-startup`, `--export` and measured `--clean` with `--dry-run`/`--yes`.
+- **Tweak search/filter**, danger and irreversible double confirmation, and an expanded dry-run preview.
+- **Per-monitor DPI support** (PerMonitorV2 manifest, manual metrics, `OnDpiChanged`) and long-path awareness.
+- **OpenSSH remove** and **Windows Update cache cleanup** config actions.
+
+### Fixed
+
+- PowerShell scripts now fail on native non-zero exits instead of reporting success.
+- Protected script directory under `%ProgramData%` with an Administrators/SYSTEM-only ACL, UUID filenames
+  and guaranteed deletion, closing the temp-script swap window.
+- Executables are resolved from trusted roots; app-directory/PATH planting and bare names are rejected.
+- DISM/SFC/CHKDSK no longer receive the 3600-second job timeout; Stop remains available.
+- Output decoding uses the OEM code page for DISM/CHKDSK and UTF-16LE for SFC.
+- Snapshot failure blocks apply instead of continuing without an undo file, and logs the reason.
+- Snapshot and hardware files live under LocalAppData; sensitive hardware fields are salted hashes.
+- OpenSSH install is reversible through the new remove action.
+- Windows Update reset removes only stale `SoftwareDistribution.*`/`catroot2.*` folders.
+- Child processes are terminated when the window closes or the app crashes.
+
+### Changed
+
+- README split into a short entry point plus focused docs; CI now builds and runs both test suites.
+- Release workflow pins actions, generates notes from this changelog, supports Authenticode secrets
+  and optional build provenance.
+
 ## [0.9.2] — 2026-11-25
 
 Second beta. Adds the read-only **Diagnostics** page and a guided **Recovery** page, and turns the

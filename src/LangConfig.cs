@@ -358,6 +358,25 @@ namespace MineManager
                 "OpenSSH Sunucusu, diğer bilgisayarların ağ üzerinden bu bilgisayara bağlanmasını " +
                 "sağlar. sshd hizmeti otomatik başlayacak şekilde ayarlanır ve 22 numaralı bağlantı " +
                 "noktası için güvenlik duvarı kuralı eklenir.";
+            d["OpenSSH Server - Disable and Remove"] = "OpenSSH Sunucusu - Devre dışı bırak ve kaldır";
+            d["Stops and disables sshd, deletes MineManager's firewall rule and removes the OpenSSH Server capability. Existing users and host keys are left in place."] =
+                "sshd'yi durdurur ve devre dışı bırakır, MineManager güvenlik duvarı kuralını siler ve OpenSSH Sunucu bileşenini kaldırır. Mevcut kullanıcılar ve ana bilgisayar anahtarları korunur.";
+            d["Remote SSH access will stop. Any session that is open now is disconnected when the service stops."] =
+                "Uzaktan SSH erişimi duracak. Açık oturumlar hizmet durduğunda bağlantıyı kaybeder.";
+            d["Windows Update - Remove Cache Backups"] = "Windows Update - Önbellek yedeklerini kaldır";
+            d["Deletes SoftwareDistribution.* and catroot2.* backups older than seven days. The live folders are not touched. Use this if a previous reset filled the disk."] =
+                "Yedi günden eski SoftwareDistribution.* ve catroot2.* yedeklerini siler. Etkin klasörlere dokunulmaz. Önceki sıfırlama diski doldurduysa kullanın.";
+            d["Removing old Windows Update cache backups..."] = "Eski Windows Update önbellek yedekleri kaldırılıyor...";
+            d["The update cache backup cleanup finished."] = "Güncelleme önbelleği yedek temizliği bitti.";
+            d["Removed old update backup: {0}"] = "Eski güncelleme yedeği kaldırıldı: {0}";
+            d["Old update backup could not be fully removed: {0}"] = "Eski güncelleme yedeği tamamen kaldırılamadı: {0}";
+            d["Stopping and disabling the SSH server..."] = "SSH sunucusu durduruluyor ve devre dışı bırakılıyor...";
+            d["Removing the OpenSSH Server capability..."] = "OpenSSH Sunucu bileşeni kaldırılıyor...";
+            d["The OpenSSH Server capability was removed. A restart is required."] =
+                "OpenSSH Sunucu bileşeni kaldırıldı. Yeniden başlatma gerekiyor.";
+            d["Removing the OpenSSH Server capability"] = "OpenSSH Sunucu bileşenini kaldırma";
+            d["OpenSSH Server is disabled and its MineManager firewall rule is gone."] =
+                "OpenSSH Sunucusu devre dışı ve MineManager güvenlik duvarı kuralı kaldırıldı.";
 
             // ------------------------------------------------- safety review fixes
             d["The periodic registry backup setting could not be enabled."] =

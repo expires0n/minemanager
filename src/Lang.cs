@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Windows.Forms;
 
 namespace MineManager
 {
@@ -11,6 +14,13 @@ namespace MineManager
     {
         public static string Lang = "en";
         public static CultureInfo Culture = CultureInfo.GetCultureInfo("en-US");
+
+        // Optional community overrides: lang\tr.ini next to the EXE, then
+        // %LOCALAPPDATA%\MineManager\lang\tr.ini. The in-box strings win only
+        // when the file has no entry, so a translation can be fixed without a build.
+        private static readonly Dictionary<string, string> Overrides =
+            new Dictionary<string, string>(StringComparer.Ordinal);
+        private static string _overrideLoadedFor = "";
 
         private static readonly Dictionary<string, string> Tr =
             new Dictionary<string, string>(StringComparer.Ordinal)
@@ -40,6 +50,29 @@ namespace MineManager
 
             // ------------------------------------------------------- settings
             { "Language · appearance", "Dil · görünüm" },
+            { "Language · appearance · data", "Dil · görünüm · veri" },
+            { "Safety", "Güvenlik" },
+            { "Before dangerous changes", "Tehlikeli değişikliklerden önce" },
+            { "Create a System Restore point before a dangerous batch", "Tehlikeli toplu işlemden önce Sistem Geri Yükleme noktası oluştur" },
+            { "Open log folder", "Günlük klasörünü aç" },
+            { "Settings file", "Ayar dosyası" },
+            { "Export or import", "Dışa veya içe aktar" },
+            { "Export...", "Dışa aktar..." },
+            { "Import...", "İçe aktar..." },
+            { "The log rotates at 4 MB; the previous file is kept as MineManager.log.1.", "Günlük 4 MB'ta döndürülür; önceki dosya MineManager.log.1 olarak saklanır." },
+            { "Export settings", "Ayarları dışa aktar" },
+            { "Settings exported.", "Ayarlar dışa aktarıldı." },
+            { "Export failed", "Dışa aktarma başarısız" },
+            { "Import settings", "Ayarları içe aktar" },
+            { "Import settings?", "Ayarlar içe aktarılsın mı?" },
+            { "Language, theme and the restore-point preference are replaced by the values in this file. Other settings are ignored.", "Dil, tema ve geri yükleme noktası tercihi bu dosyadaki değerlerle değiştirilir. Diğer ayarlar yok sayılır." },
+            { "Import", "İçe aktar" },
+            { "Settings imported.", "Ayarlar içe aktarıldı." },
+            { "Import failed", "İçe aktarma başarısız" },
+            { "The file does not contain any known setting.", "Dosyada bilinen bir ayar yok." },
+            { "Saved.", "Kaydedildi." },
+            { "· changed (identifier hidden): {0}", "· değişti (kimlik gizli): {0}" },
+            { "- missing (identifier hidden): {0}", "- eksik (kimlik gizli): {0}" },
             { "Language", "Dil" },
             { "Interface language", "Arayüz dili" },
             { "Choose the interface language", "Arayüz dilini seçin" },
@@ -48,8 +81,8 @@ namespace MineManager
             { "Light", "Açık" },
             { "Dark", "Koyu" },
             { "Changes apply immediately.", "Değişiklikler hemen uygulanır." },
-            { "Settings are stored in MineManager.ini next to the application.",
-              "Ayarlar uygulamanın yanındaki MineManager.ini dosyasında saklanır." },
+            { "Settings are stored in MineManager.ini next to the application (fallback: %APPDATA%\\MineManager\\settings.ini).",
+              "Ayarlar uygulamanın yanındaki MineManager.ini dosyasında saklanır (yedek: %APPDATA%\\MineManager\\settings.ini)." },
 
             // --------------------------------------------------------- common
             { "OK", "Tamam" },
@@ -271,6 +304,10 @@ namespace MineManager
             { "Disks are being read...", "Diskler okunuyor..." },
             { "Operating system information is being read...", "İşletim sistemi bilgisi okunuyor..." },
             { "Network and other devices are being read...", "Ağ ve diğer aygıtlar okunuyor..." },
+            { "Driver information is being read...", "Sürücü bilgileri okunuyor..." },
+            { "Signed drivers", "İmzalı sürücüler" },
+            { "UNSIGNED", "İMZASIZ" },
+            { "No signed driver information was returned.", "İmzalı sürücü bilgisi alınamadı." },
             { "Hardware Report", "Donanım Raporu" },
             { "Hardware Information", "Donanım Bilgisi" },
             { "Loading...", "Yükleniyor..." },
@@ -289,9 +326,118 @@ namespace MineManager
             { "Scanning shortcuts...", "Kısayollar taranıyor..." },
             { "Activity log", "İşlem günlüğü" },
             { "Navigation", "Gezinme" },
+            { "Search", "Ara" },
             { "Scroll", "Kaydırma" },
             { "Notification", "Bildirim" },
             { "{0} keys backed up → {1}", "{0} anahtar yedeklendi → {1}" },
+            { "Startup", "Başlangıç" },
+            { "Programs that start with Windows", "Windows ile başlayan programlar" },
+            { "Startup entries", "Başlangıç öğeleri" },
+            { "Managed through Windows StartupApproved · reversible", "Windows StartupApproved ile yönetilir · geri alınabilir" },
+            { "No startup entries found.", "Başlangıç öğesi bulunamadı." },
+            { "Programs can add entries while the app is open; Refresh to rescan.", "Uygulama açıkken programlar öğe ekleyebilir; yeniden taramak için Yenile." },
+            { "No entries found", "Öğe bulunamadı" },
+            { "{0} entries · StartupApproved · reversible", "{0} öğe · StartupApproved · geri alınabilir" },
+            { "Enable", "Etkinleştir" },
+            { "Disable", "Devre dışı bırak" },
+            { "Command", "Komut" },
+            { "Source", "Kaynak" },
+            { "Select a startup entry first.", "Önce bir başlangıç öğesi seçin." },
+            { "Enable startup entry", "Başlangıç öğesini etkinleştir" },
+            { "Disable startup entry", "Başlangıç öğesini devre dışı bırak" },
+            { "Enable {0} at the next sign-in?", "{0} sonraki oturum açılışında etkinleştirilsin mi?" },
+            { "Disable {0} at the next sign-in? The entry stays in place and can be enabled again.", "{0} sonraki oturum açılışında devre dışı bırakılsın mı? Öğe yerinde kalır ve yeniden etkinleştirilebilir." },
+            { "Startup setting changed. Sign out or restart to take effect.", "Başlangıç ayarı değişti. Etkili olması için oturumu kapatın veya yeniden başlatın." },
+            { "Administrator rights are required for this startup entry.", "Bu başlangıç öğesi için yönetici hakları gerekir." },
+            { "HKCU Run", "HKCU Run" },
+            { "HKLM Run", "HKLM Run" },
+            { "HKLM Run (32-bit)", "HKLM Run (32 bit)" },
+            { "User startup folder", "Kullanıcı başlangıç klasörü" },
+            { "Common startup folder", "Ortak başlangıç klasörü" },
+            { "Profiles", "Profiller" },
+            { "Safe — temp, browser caches, recycle bin", "Güvenli — geçici dosyalar, tarayıcı önbellekleri, geri dönüşüm kutusu" },
+            { "Standard — adds Windows Update cache and logs", "Standart — Windows Update önbelleği ve günlükleri ekler" },
+            { "Deep — adds Prefetch, Delivery Optimization, setup leftovers", "Derin — Prefetch, Teslimat İyileştirme ve kurulum artıkları ekler" },
+            { "Uncheck all", "Tümünün işaretini kaldır" },
+            { "Safe profile selected", "Güvenli profil seçildi" },
+            { "Standard profile selected", "Standart profil seçildi" },
+            { "Deep profile selected", "Derin profil seçildi" },
+            { "Nothing selected", "Hiçbir şey seçilmedi" },
+            { "Disk analysis", "Disk analizi" },
+            { "Analyze", "Analiz et" },
+            { "Analyze disk", "Diski analiz et" },
+            { "Choose folder…", "Klasör seç…" },
+            { "Open location", "Konumu aç" },
+            { "Folders", "Klasörler" },
+            { "largest first", "en büyük önce" },
+            { "Largest files", "En büyük dosyalar" },
+            { "top 250", "ilk 250" },
+            { "Share", "Pay" },
+            { "Stop", "Durdur" },
+            { "Scanning…", "Taranıyor…" },
+            { "No data yet.", "Henüz veri yok." },
+            { "Choose a folder and run Analyze.", "Bir klasör seçip Analiz et'i çalıştırın." },
+            { "Choose the folder to analyze.", "Analiz edilecek klasörü seçin." },
+            { "The folder does not exist.", "Klasör mevcut değil." },
+            { "Files in the root", "Kök dizindeki dosyalar" },
+            { "Analysis failed: {0}", "Analiz başarısız: {0}" },
+            { "Stopped · {0} · {1} files", "Durduruldu · {0} · {1} dosya" },
+            { "{0} · {1} files · scanned", "{0} · {1} dosya · tarandı" },
+            { "{0} · {1} files — {2}", "{0} · {1} dosya — {2}" },
+            { "{0} folders", "{0} klasör" },
+            { "{0} files", "{0} dosya" },
+            { "Services", "Servisler" },
+            { "Windows services · startup type and state", "Windows servisleri · başlangıç türü ve durum" },
+            { "Undo changes", "Değişiklikleri geri al" },
+            { "Startup type", "Başlangıç türü" },
+            { "Start", "Başlat" },
+            { "Search services...", "Servis ara..." },
+            { "Installed services", "Kurulu servisler" },
+            { "No services found.", "Servis bulunamadı." },
+            { "Refresh to query the service database.", "Servis veritabanını sorgulamak için Yenile." },
+            { "Display name", "Görünen ad" },
+            { "Service name", "Servis adı" },
+            { "Loading services…", "Servisler yükleniyor…" },
+            { "Could not read services: {0}", "Servisler okunamadı: {0}" },
+            { "{0} services", "{0} servis" },
+            { "{0} shown", "{0} gösteriliyor" },
+            { "Automatic", "Otomatik" },
+            { "Manual", "El ile" },
+            { "Change startup type", "Başlangıç türünü değiştir" },
+            { "Set {0} to {1}?", "{0} {1} olarak ayarlansın mı?" },
+            { "Change", "Değiştir" },
+            { "Applying change…", "Değişiklik uygulanıyor…" },
+            { "Change failed: {0}", "Değişiklik başarısız: {0}" },
+            { "Start service", "Servisi başlat" },
+            { "Stop service", "Servisi durdur" },
+            { "Starting service…", "Servis başlatılıyor…" },
+            { "Stopping service…", "Servis durduruluyor…" },
+            { "Undo service changes", "Servis değişikliklerini geri al" },
+            { "Restore the startup type recorded for services changed by MineManager?", "MineManager'ın değiştirdiği servislerin kaydedilen başlangıç türleri geri yüklensin mi?" },
+            { "Restoring service startup types…", "Servis başlangıç türleri geri yükleniyor…" },
+            { "Restored {0} service(s).", "{0} servis geri yüklendi." },
+            { "This is a protected Windows service and cannot be changed here.", "Bu korumalı bir Windows servisidir ve buradan değiştirilemez." },
+            { "Select a service first.", "Önce bir servis seçin." },
+            { "Unknown startup type.", "Bilinmeyen başlangıç türü." },
+            { "Change failed (exit {0}).", "Değişiklik başarısız (çıkış {0})." },
+            { "Store apps", "Mağaza uygulamaları" },
+            { "Current user · Appx / MSIX", "Geçerli kullanıcı · Appx / MSIX" },
+            { "Installed Store apps", "Yüklü Mağaza uygulamaları" },
+            { "loading…", "yükleniyor…" },
+            { "No Store apps found.", "Mağaza uygulaması bulunamadı." },
+            { "Refresh to query the current user's packages.", "Geçerli kullanıcının paketlerini sorgulamak için Yenile." },
+            { "Install location", "Kurulum konumu" },
+            { "Loading Store apps…", "Mağaza uygulamaları yükleniyor…" },
+            { "Could not read Store apps: {0}", "Mağaza uygulamaları okunamadı: {0}" },
+            { "{0} Store apps", "{0} Mağaza uygulaması" },
+            { "{0} packages", "{0} paket" },
+            { "Remove Store app", "Mağaza uygulamasını kaldır" },
+            { "Remove {0} for this user? The app and its local data can be reinstalled from the Store.", "{0} bu kullanıcı için kaldırılsın mı? Uygulama ve yerel verileri Mağaza'dan yeniden yüklenebilir." },
+            { "Removing {0}…", "{0} kaldırılıyor…" },
+            { "Remove failed: {0}", "Kaldırma başarısız: {0}" },
+            { "Select a Store app first.", "Önce bir Mağaza uygulaması seçin." },
+            { "Could not read the Store app list.", "Mağaza uygulama listesi okunamadı." },
+            { "Remove failed (exit {0}).", "Kaldırma başarısız (çıkış {0})." },
         };
 
         // Fragment dictionaries (uninstaller, tweaks, config) register here so those
@@ -313,6 +459,49 @@ namespace MineManager
         {
             Lang = string.Equals(code, "tr", StringComparison.OrdinalIgnoreCase) ? "tr" : "en";
             Culture = CultureInfo.GetCultureInfo(IsTr ? "tr-TR" : "en-US");
+            LoadOverrides(Lang);
+        }
+
+        /// <summary>Reads lang\&lt;code&gt;.ini from the app folder and LocalAppData.</summary>
+        private static void LoadOverrides(string code)
+        {
+            if (_overrideLoadedFor == code) return;
+            _overrideLoadedFor = code;
+            Overrides.Clear();
+            if (code == "en") return;
+            List<string> files = new List<string>();
+            try
+            {
+                string exe = Path.GetDirectoryName(Application.ExecutablePath);
+                if (!string.IsNullOrEmpty(exe)) files.Add(Path.Combine(Path.Combine(exe, "lang"), code + ".ini"));
+            }
+            catch { }
+            try
+            {
+                files.Add(Path.Combine(Path.Combine(Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "MineManager"), "lang"), code + ".ini"));
+            }
+            catch { }
+            for (int i = 0; i < files.Count; i++)
+            {
+                try
+                {
+                    if (!File.Exists(files[i])) continue;
+                    string[] lines = File.ReadAllLines(files[i], Encoding.UTF8);
+                    for (int j = 0; j < lines.Length; j++)
+                    {
+                        string s = lines[j].Trim();
+                        if (s.Length == 0 || s[0] == '#' || s[0] == ';') continue;
+                        int eq = s.IndexOf('=');
+                        if (eq <= 0) continue;
+                        string key = s.Substring(0, eq).Replace("\\n", "\n").Replace("\\t", "\t");
+                        string val = s.Substring(eq + 1).Replace("\\n", "\n").Replace("\\t", "\t");
+                        Overrides[key] = val;
+                    }
+                }
+                catch { }
+            }
         }
 
         public static string T(string en)
@@ -321,6 +510,7 @@ namespace MineManager
             if (IsTr)
             {
                 string tr;
+                if (Overrides.TryGetValue(en, out tr)) return tr;
                 if (Tr.TryGetValue(en, out tr)) return tr;
             }
             return en;

@@ -24,5 +24,6 @@ Thumbs.db
 desktop.ini
 
 # Release packaging output
+packaging/RELEASE-NOTES.generated.md
 MineManager-*-portable.zip
 MineManager-*-portable/
